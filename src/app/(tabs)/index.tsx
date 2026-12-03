@@ -48,7 +48,8 @@ export default function HomeScreen() {
   const handleOpenCalendar = useCallback(() => {}, []);
 
   const topSpacerHeight = Math.max(insets.top, 24) + 188;
-  const bottomPadding = Math.max(insets.bottom, 16) + 80;
+  // Clear CustomTabBar (68 + insets.bottom) plus raised + hexagon (24) cleanly
+  const bottomPadding = Math.max(insets.bottom, 16) + 112;
 
   return (
     <View style={styles.container}>

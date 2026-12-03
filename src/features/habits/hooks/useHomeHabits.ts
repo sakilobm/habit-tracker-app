@@ -59,13 +59,14 @@ export function useHomeHabits() {
   const scrollY = useSharedValue(0);
   const initialIdx = MODE_TO_INDEX[layoutMode];
   const activeTabIdx = useSharedValue(initialIdx);
+  const activeTabIdxRef = useRef(initialIdx);
   const p0Opacity = useSharedValue(initialIdx === 0 ? 1 : 0);
   const p1Opacity = useSharedValue(initialIdx === 1 ? 1 : 0);
   const p2Opacity = useSharedValue(initialIdx === 2 ? 1 : 0);
   const p0Scale = useSharedValue(initialIdx === 0 ? 1 : 0.985);
   const p1Scale = useSharedValue(initialIdx === 1 ? 1 : 0.985);
   const p2Scale = useSharedValue(initialIdx === 2 ? 1 : 0.985);
-  const panelHeights = useSharedValue<[number, number, number]>([420, 760, 1080]);
+  const heightsRef = useRef<[number, number, number]>([420, 760, 1080]);
   const viewportHeight = useSharedValue(420);
   const hasMeasured = useRef<[boolean, boolean, boolean]>([false, false, false]);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -83,12 +84,12 @@ export function useHomeHabits() {
       p1Scale.value = idx === 1 ? withTiming(1, inTiming) : withTiming(0.985, outTiming);
       p2Scale.value = idx === 2 ? withTiming(1, inTiming) : withTiming(0.985, outTiming);
 
-      viewportHeight.value = withTiming(panelHeights.value[idx], {
+      viewportHeight.value = withTiming(heightsRef.current[idx], {
         duration: 165,
         easing: Easing.out(Easing.cubic),
       });
     },
-    [p0Opacity, p1Opacity, p2Opacity, p0Scale, p1Scale, p2Scale, viewportHeight, panelHeights]
+    [p0Opacity, p1Opacity, p2Opacity, p0Scale, p1Scale, p2Scale, viewportHeight]
   );
 
   useEffect(() => {
@@ -98,7 +99,8 @@ export function useHomeHabits() {
   // Keep SharedValues synced if layoutMode changes externally
   useEffect(() => {
     const idx = MODE_TO_INDEX[layoutMode];
-    if (activeTabIdx.value !== idx) {
+    if (activeTabIdxRef.current !== idx) {
+      activeTabIdxRef.current = idx;
       activeTabIdx.value = idx;
       animatePanelsTo(idx);
     }
@@ -121,9 +123,10 @@ export function useHomeHabits() {
   const handleSelectLayout = useCallback(
     (mode: HabitLayoutMode) => {
       const idx = MODE_TO_INDEX[mode];
-      if (activeTabIdx.value === idx) return;
+      if (activeTabIdxRef.current === idx) return;
 
       // Instant UI-thread in-place cross-fade + height morph (0 React re-renders during animation)
+      activeTabIdxRef.current = idx;
       activeTabIdx.value = idx;
       animatePanelsTo(idx);
       void Haptics.selectionAsync();
@@ -139,26 +142,21 @@ export function useHomeHabits() {
   const onPanelLayout = useCallback(
     (idx: 0 | 1 | 2, measuredHeight: number) => {
       if (measuredHeight <= 0) return;
-      const next: [number, number, number] = [
-        panelHeights.value[0],
-        panelHeights.value[1],
-        panelHeights.value[2],
-      ];
-      next[idx] = measuredHeight;
-      panelHeights.value = next;
+      const exactHeight = Math.ceil(measuredHeight);
+      heightsRef.current[idx] = exactHeight;
 
-      if (activeTabIdx.value === idx) {
+      if (activeTabIdxRef.current === idx) {
         if (!hasMeasured.current[idx]) {
           hasMeasured.current[idx] = true;
-          viewportHeight.value = measuredHeight;
+          viewportHeight.value = exactHeight;
         } else {
-          viewportHeight.value = withTiming(measuredHeight, { duration: 150 });
+          viewportHeight.value = withTiming(exactHeight, { duration: 140 });
         }
       } else {
         hasMeasured.current[idx] = true;
       }
     },
-    [activeTabIdx, panelHeights, viewportHeight]
+    [viewportHeight]
   );
 
   const viewportAnimStyle = useAnimatedStyle(() => ({

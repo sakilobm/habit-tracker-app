@@ -26,7 +26,16 @@ export const RoutinrHabitCard: React.FC<RoutinrHabitCardProps> = React.memo(({
     : Math.round((habit.currentValue / Math.max(habit.targetCount, 1)) * 100);
 
   const streakText =
-    habit.currentStreak > 0 ? `${habit.currentStreak}d st...` : 'No s...';
+    habit.currentStreak > 0 ? `${habit.currentStreak}d streak` : 'No streak';
+
+  const frequencyText =
+    habit.frequencyType === 'every_day'
+      ? 'Every day'
+      : habit.frequencyType === 'weekdays'
+        ? 'Weekdays'
+        : habit.frequencyType === 'weekends'
+          ? 'Weekends'
+          : 'Custom';
 
   return (
     <TouchableOpacity
@@ -43,7 +52,7 @@ export const RoutinrHabitCard: React.FC<RoutinrHabitCardProps> = React.memo(({
         size={48}
       />
 
-      {/* Middle Column: Title & Subtitle Chips */}
+      {/* Middle Column: Title & Subtitle Chips spanning cleanly up to checkButton */}
       <View style={styles.textContainer}>
         <Text style={styles.title} numberOfLines={1}>
           {habit.title}
@@ -53,23 +62,23 @@ export const RoutinrHabitCard: React.FC<RoutinrHabitCardProps> = React.memo(({
           {/* Streak Tag */}
           <View style={styles.metaChip}>
             <Ionicons name="flash-outline" size={13} color="#64748B" />
-            <Text style={styles.metaText}>{streakText}</Text>
+            <Text style={styles.metaText} numberOfLines={1}>{streakText}</Text>
           </View>
 
-          <View style={styles.dividerDot} />
+          <View style={styles.dividerLine} />
 
           {/* Completion Target Tag */}
           <View style={styles.metaChip}>
             <Ionicons name="disc-outline" size={13} color="#64748B" />
-            <Text style={styles.metaText}>{completionPercentage}%</Text>
+            <Text style={styles.metaText} numberOfLines={1}>{completionPercentage}%</Text>
           </View>
 
-          <View style={styles.dividerDot} />
+          <View style={styles.dividerLine} />
 
           {/* Repeat Tag */}
           <View style={styles.metaChip}>
             <Ionicons name="repeat-outline" size={13} color="#64748B" />
-            <Text style={styles.metaText}>Ever...</Text>
+            <Text style={styles.metaText} numberOfLines={1}>{frequencyText}</Text>
           </View>
         </View>
       </View>
@@ -119,7 +128,7 @@ const styles = StyleSheet.create({
   textContainer: {
     flex: 1,
     marginLeft: 14,
-    marginRight: 10,
+    marginRight: 12,
     justifyContent: 'center',
   },
   title: {
@@ -131,24 +140,25 @@ const styles = StyleSheet.create({
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     marginTop: 5,
-    gap: 6,
+    paddingRight: 4,
   },
   metaChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
+    flexShrink: 1,
   },
   metaText: {
     fontSize: 12,
     fontWeight: '500',
     color: '#64748B',
   },
-  dividerDot: {
-    width: 3,
-    height: 3,
-    borderRadius: 1.5,
-    backgroundColor: '#CBD5E1',
+  dividerLine: {
+    width: 1,
+    height: 11,
+    backgroundColor: '#E2E8F0',
   },
   checkButton: {
     width: 38,
