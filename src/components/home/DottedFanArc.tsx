@@ -18,7 +18,7 @@ const ARCH_LABEL = 'TODAY · WEEK · STREAK';
  * Displays 3 concentric arcs of 19 aligned radial spoke dots (Today, Week, Streak),
  * symmetrically arched "TODAY · WEEK · STREAK" label, and large center today percentage.
  */
-export const DottedFanArc: React.FC<DottedFanArcProps> = ({
+export const DottedFanArc: React.FC<DottedFanArcProps> = React.memo(({
   percentage,
   weekPercentage = 0,
   streakPercentage = 0,
@@ -137,12 +137,12 @@ export const DottedFanArc: React.FC<DottedFanArcProps> = ({
       </View>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
-    marginTop: 38,
+    marginTop: 10,
     marginBottom: 6,
   },
   svgWrapper: {

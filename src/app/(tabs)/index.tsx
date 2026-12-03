@@ -1,20 +1,19 @@
-import React from 'react';
-import { View, StyleSheet, Animated } from 'react-native';
+import React, { useCallback } from 'react';
+import { View, StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HomeHeaderWithCalendar } from '../../components/home/HomeHeaderWithCalendar';
 import { DottedFanArc } from '../../components/home/DottedFanArc';
 import { WeekAndStreakCards } from '../../components/home/WeekAndStreakCards';
-import { RoutinrHabitCard } from '../../components/home/RoutinrHabitCard';
-import { HabitCardDual } from '../../components/home/HabitCardDual';
-import { HabitCardGrid } from '../../components/home/HabitCardGrid';
+import { HomeHabitCarousel } from '../../components/home/HomeHabitCarousel';
 import { HabitActionSheet } from '../../components/home/HabitActionSheet';
 import { useHomeHabits } from '../../features/habits/hooks/useHomeHabits';
 
 /**
  * Declarative Home View Shell (< 150 lines)
- * Hosts curved lavender header, unified white analytics sheet (hemicycle + week/streak),
- * and 3 habit layout variants (list, dual mini-calendar, grid) over a soft #F6F7FB canvas.
+ * Hosts morphing lavender header, unified analytics sheet, and pre-mounted
+ * 3-panel UI-thread habit carousel (List · Dual Calendar · 15-Week Heatmap).
  */
 export default function HomeScreen() {
   const router = useRouter();
@@ -25,11 +24,17 @@ export default function HomeScreen() {
     selectedDate,
     activeHabitForSheet,
     scrollY,
+    viewportAnimStyle,
+    panel0Style,
+    panel1Style,
+    panel2Style,
     completionPercentage,
     streakDays,
     streakTarget,
     streakPercentage,
     weekAverage,
+    heatmapByHabit,
+    onPanelLayout,
     handleScroll,
     handleToggleHabit,
     handleSelectLayout,
@@ -38,8 +43,11 @@ export default function HomeScreen() {
     setSelectedDate,
   } = useHomeHabits();
 
-  // Dynamic spacer & bottom clearance scaled to physical status bar & gesture navigation
-  const topSpacerHeight = Math.max(insets.top, 24) + 180;
+  const handlePressProfile = useCallback(() => router.push('/profile'), [router]);
+  const handleNavigateStats = useCallback(() => router.push('/stats'), [router]);
+  const handleOpenCalendar = useCallback(() => {}, []);
+
+  const topSpacerHeight = Math.max(insets.top, 24) + 188;
   const bottomPadding = Math.max(insets.bottom, 16) + 80;
 
   return (
@@ -63,25 +71,18 @@ export default function HomeScreen() {
           <WeekAndStreakCards weekAverage={weekAverage} streakDays={streakDays} streakTarget={streakTarget} />
         </View>
 
-        <View style={styles.cardsSection}>
-          {layoutMode === 'list' &&
-            habits.map((h) => (
-              <RoutinrHabitCard key={h.id} habit={h} onPress={handleOpenSheet} onToggle={handleToggleHabit} />
-            ))}
-
-          {layoutMode === 'dual' &&
-            habits.map((h) => (
-              <HabitCardDual key={h.id} habit={h} onPress={handleOpenSheet} onToggle={handleToggleHabit} />
-            ))}
-
-          {layoutMode === 'grid' && (
-            <View style={styles.gridContainer}>
-              {habits.map((h) => (
-                <HabitCardGrid key={h.id} habit={h} onPress={handleOpenSheet} onToggle={handleToggleHabit} />
-              ))}
-            </View>
-          )}
-        </View>
+        <HomeHabitCarousel
+          habits={habits}
+          layoutMode={layoutMode}
+          heatmapByHabit={heatmapByHabit}
+          viewportAnimStyle={viewportAnimStyle}
+          panel0Style={panel0Style}
+          panel1Style={panel1Style}
+          panel2Style={panel2Style}
+          onPanelLayout={onPanelLayout}
+          onPressHabit={handleOpenSheet}
+          onToggleHabit={handleToggleHabit}
+        />
       </Animated.ScrollView>
 
       <HomeHeaderWithCalendar
@@ -90,15 +91,15 @@ export default function HomeScreen() {
         selectedDate={selectedDate}
         onSelectDate={setSelectedDate}
         scrollY={scrollY}
-        onPressProfile={() => router.push('/profile')}
-        onOpenCalendar={() => { }}
+        onPressProfile={handlePressProfile}
+        onOpenCalendar={handleOpenCalendar}
       />
 
       <HabitActionSheet
         habit={activeHabitForSheet}
         visible={Boolean(activeHabitForSheet)}
         onClose={handleCloseSheet}
-        onNavigateToStats={() => router.push('/stats')}
+        onNavigateToStats={handleNavigateStats}
       />
     </View>
   );
@@ -109,7 +110,7 @@ const styles = StyleSheet.create({
   scrollView: { flex: 1 },
   scrollContent: { backgroundColor: '#F6F7FB' },
   analyticsSheet: {
-    backgroundColor: '#ffff',
+    backgroundColor: '#FFFFFF',
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
     paddingBottom: 4,
@@ -122,6 +123,4 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   topSpacer: { width: '100%' },
-  cardsSection: { paddingHorizontal: 16, paddingTop: 14 },
-  gridContainer: { flexDirection: 'row', flexWrap: 'wrap' },
 });

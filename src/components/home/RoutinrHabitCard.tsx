@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { HabitWithStatus } from '../../types/habit';
 import { BeautifulHabitIcon } from './BeautifulHabitIcon';
+import { CardPatternBackdrop } from './CardPatternBackdrop';
 
 interface RoutinrHabitCardProps {
   habit: HabitWithStatus;
@@ -11,11 +12,11 @@ interface RoutinrHabitCardProps {
 }
 
 /**
- * Routinr Signature Habit Card (Exact match to Home Screen Screenshots 1 & 2)
- * Features squircle gradient icon, bold title, streak/target/frequency chips,
- * and circular checkmark toggle.
+ * Routinr Signature Habit Card
+ * Features tactile stationery surface weave, squircle gradient icon, bold title,
+ * streak/target/frequency chips, and circular checkmark toggle.
  */
-export const RoutinrHabitCard: React.FC<RoutinrHabitCardProps> = ({
+export const RoutinrHabitCard: React.FC<RoutinrHabitCardProps> = React.memo(({
   habit,
   onPress,
   onToggle,
@@ -29,10 +30,12 @@ export const RoutinrHabitCard: React.FC<RoutinrHabitCardProps> = ({
 
   return (
     <TouchableOpacity
-      style={styles.card}
+      style={[styles.card, habit.isCompleted && styles.cardCompleted]}
       onPress={() => onPress(habit)}
       activeOpacity={0.88}
     >
+      <CardPatternBackdrop isCompleted={habit.isCompleted} />
+
       {/* Left Column: Beautiful Squircle Vector Icon */}
       <BeautifulHabitIcon
         icon={habit.icon}
@@ -87,7 +90,7 @@ export const RoutinrHabitCard: React.FC<RoutinrHabitCardProps> = ({
       </TouchableOpacity>
     </TouchableOpacity>
   );
-};
+});
 
 const styles = StyleSheet.create({
   card: {
@@ -99,12 +102,19 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
-    shadowColor: '#000',
+    borderColor: '#E9EDF7',
+    borderBottomWidth: 2,
+    borderBottomColor: '#E1E6F4',
+    overflow: 'hidden',
+    shadowColor: '#1E293B',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
+    shadowOpacity: 0.035,
     shadowRadius: 8,
     elevation: 1.5,
+  },
+  cardCompleted: {
+    borderColor: '#DCE1FC',
+    borderBottomColor: '#CFD6FA',
   },
   textContainer: {
     flex: 1,

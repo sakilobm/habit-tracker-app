@@ -14,7 +14,7 @@ interface WeekAndStreakCardsProps {
  * Displays two halves divided by a hairline separator inside the top analytics sheet,
  * with 7 slanted capsule bars (including subtle diagonal stripe texture on active week bars).
  */
-export const WeekAndStreakCards: React.FC<WeekAndStreakCardsProps> = ({
+export const WeekAndStreakCards: React.FC<WeekAndStreakCardsProps> = React.memo(({
   weekAverage,
   streakDays,
   streakTarget = 3,
@@ -114,7 +114,7 @@ export const WeekAndStreakCards: React.FC<WeekAndStreakCardsProps> = ({
       </View>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

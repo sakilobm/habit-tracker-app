@@ -17,7 +17,7 @@ interface BeautifulHabitIconProps {
  * - "Reset your desk" (Workspace tray / organizer)
  * - "Notice one good thing" (Open book with glowing spine)
  */
-export const BeautifulHabitIcon: React.FC<BeautifulHabitIconProps> = ({
+export const BeautifulHabitIcon: React.FC<BeautifulHabitIconProps> = React.memo(({
   icon,
   title = '',
   size = 48,
@@ -144,7 +144,7 @@ export const BeautifulHabitIcon: React.FC<BeautifulHabitIconProps> = ({
       {renderVectorGlyph()}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   squircleContainer: {

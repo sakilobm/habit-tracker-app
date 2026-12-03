@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { HabitWithStatus } from '../../types/habit';
 import { BeautifulHabitIcon } from './BeautifulHabitIcon';
-import { format, addDays, isSameDay } from 'date-fns';
+import { CardPatternBackdrop } from './CardPatternBackdrop';
+import { format, addDays } from 'date-fns';
 
 interface HabitCardDualProps {
   habit: HabitWithStatus;
@@ -11,12 +12,44 @@ interface HabitCardDualProps {
   onToggle: (habitId: string) => void;
 }
 
+interface DayWindowEntry {
+  dayName: string;
+  dayNum: string;
+  dateStr: string;
+  isPast: boolean;
+  isToday: boolean;
+}
+
+let cachedDateKey = '';
+let cachedWeekWindow: DayWindowEntry[] = [];
+
+/** Cached 7-day rolling window centered on today to avoid per-card date-fns churn */
+function getRollingWeekWindow(): DayWindowEntry[] {
+  const now = new Date();
+  const todayKey = format(now, 'yyyy-MM-dd');
+  if (cachedDateKey === todayKey && cachedWeekWindow.length === 7) {
+    return cachedWeekWindow;
+  }
+  cachedDateKey = todayKey;
+  cachedWeekWindow = [-3, -2, -1, 0, 1, 2, 3].map((offset) => {
+    const day = addDays(now, offset);
+    return {
+      dayName: format(day, 'EEE'),
+      dayNum: format(day, 'd'),
+      dateStr: format(day, 'yyyy-MM-dd'),
+      isPast: offset < 0,
+      isToday: offset === 0,
+    };
+  });
+  return cachedWeekWindow;
+}
+
 /**
- * Weekly Expanded Habit Card (Exact match to Routinr View 2 / Screenshot 6)
- * Selected when the 2nd switcher button [ ▯ ▯ ] is active.
- * Displays squircle vector icon, streak/target/frequency chips, and a 7-day mini calendar row.
+ * Weekly Expanded Habit Card
+ * Displays tactile diagonal texture, squircle vector icon, streak/target/frequency chips,
+ * and a fast 7-day mini calendar row with distinct past/today/completed pill states.
  */
-export const HabitCardDual: React.FC<HabitCardDualProps> = ({ habit, onPress, onToggle }) => {
+export const HabitCardDual: React.FC<HabitCardDualProps> = React.memo(({ habit, onPress, onToggle }) => {
   const completionPercentage = habit.isCompleted
     ? 100
     : Math.round((habit.currentValue / Math.max(habit.targetCount, 1)) * 100);
@@ -24,32 +57,16 @@ export const HabitCardDual: React.FC<HabitCardDualProps> = ({ habit, onPress, on
   const streakText =
     habit.currentStreak > 0 ? `${habit.currentStreak}d streak` : '0d streak';
 
-  // Generate 7-day mini calendar row centered around today (3 days before, today, 3 days after)
-  const today = new Date();
-  const centerOffset = -3; // Start 3 days before today so today is near center
-  const weekDays = [0, 1, 2, 3, 4, 5, 6].map((i) => {
-    const day = addDays(today, centerOffset + i);
-    const dayStr = format(day, 'yyyy-MM-dd');
-    const isToday = isSameDay(day, today);
-
-    // Mark today as completed if the habit is completed
-    const isCompletedDay = habit.isCompleted && isToday;
-
-    return {
-      dayName: format(day, 'EEE'),
-      dayNum: format(day, 'd'),
-      dateStr: dayStr,
-      isToday,
-      isCompleted: isCompletedDay,
-    };
-  });
+  const weekDays = useMemo(() => getRollingWeekWindow(), []);
 
   return (
     <TouchableOpacity
-      style={styles.card}
+      style={[styles.card, habit.isCompleted && styles.cardCompleted]}
       onPress={() => onPress(habit)}
       activeOpacity={0.88}
     >
+      <CardPatternBackdrop isCompleted={habit.isCompleted} />
+
       {/* Top Header Row: Icon, Title & Subtitle Chips */}
       <View style={styles.topRow}>
         <BeautifulHabitIcon
@@ -64,7 +81,6 @@ export const HabitCardDual: React.FC<HabitCardDualProps> = ({ habit, onPress, on
           </Text>
 
           <View style={styles.metaRow}>
-            {/* Streak Chip */}
             <View style={styles.metaChip}>
               <Ionicons name="flash-outline" size={13} color="#64748B" />
               <Text style={styles.metaText}>{streakText}</Text>
@@ -72,7 +88,6 @@ export const HabitCardDual: React.FC<HabitCardDualProps> = ({ habit, onPress, on
 
             <View style={styles.dividerLine} />
 
-            {/* Target Chip */}
             <View style={styles.metaChip}>
               <Ionicons name="disc-outline" size={13} color="#64748B" />
               <Text style={styles.metaText}>{completionPercentage}%</Text>
@@ -80,7 +95,6 @@ export const HabitCardDual: React.FC<HabitCardDualProps> = ({ habit, onPress, on
 
             <View style={styles.dividerLine} />
 
-            {/* Frequency Chip */}
             <View style={styles.metaChip}>
               <Ionicons name="repeat-outline" size={13} color="#64748B" />
               <Text style={styles.metaText}>Every day</Text>
@@ -89,43 +103,48 @@ export const HabitCardDual: React.FC<HabitCardDualProps> = ({ habit, onPress, on
         </View>
       </View>
 
-      {/* 7-Day Mini Calendar Row (Matching Screenshot 6) */}
+      {/* 7-Day Mini Calendar Row */}
       <View style={styles.weekRow}>
-        {weekDays.map((d, idx) => (
-          <View key={idx} style={styles.dayCol}>
-            <Text style={styles.dayNameText}>{d.dayName}</Text>
-            <TouchableOpacity
-              style={[
-                styles.dayPill,
-                d.isCompleted && styles.dayPillCompleted,
-                d.isToday && !d.isCompleted && styles.dayPillToday,
-              ]}
-              onPress={() => {
-                if (d.isToday) {
-                  onToggle(habit.id);
-                }
-              }}
-              activeOpacity={0.7}
-            >
-              {d.isCompleted ? (
-                <Ionicons name="checkmark" size={16} color="#FFFFFF" />
-              ) : (
-                <Text
-                  style={[
-                    styles.dayNumText,
-                    d.isToday && styles.dayNumTextToday,
-                  ]}
-                >
-                  {d.dayNum}
-                </Text>
-              )}
-            </TouchableOpacity>
-          </View>
-        ))}
+        {weekDays.map((d) => {
+          const isCompletedDay = habit.isCompleted && d.isToday;
+          return (
+            <View key={d.dateStr} style={styles.dayCol}>
+              <Text style={[styles.dayNameText, d.isToday && styles.dayNameToday]}>{d.dayName}</Text>
+              <TouchableOpacity
+                style={[
+                  styles.dayPill,
+                  d.isPast && styles.dayPillPast,
+                  d.isToday && !isCompletedDay && styles.dayPillToday,
+                  isCompletedDay && styles.dayPillCompleted,
+                ]}
+                onPress={() => {
+                  if (d.isToday) {
+                    onToggle(habit.id);
+                  }
+                }}
+                activeOpacity={0.7}
+              >
+                {isCompletedDay ? (
+                  <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+                ) : (
+                  <Text
+                    style={[
+                      styles.dayNumText,
+                      d.isPast && styles.dayNumTextPast,
+                      d.isToday && styles.dayNumTextToday,
+                    ]}
+                  >
+                    {d.dayNum}
+                  </Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          );
+        })}
       </View>
     </TouchableOpacity>
   );
-};
+});
 
 const styles = StyleSheet.create({
   card: {
@@ -134,12 +153,19 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#ECEFF6',
+    borderColor: '#E9EDF7',
+    borderBottomWidth: 2,
+    borderBottomColor: '#E1E6F4',
+    overflow: 'hidden',
     shadowColor: '#1E293B',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
+    shadowOpacity: 0.035,
     shadowRadius: 8,
     elevation: 1.5,
+  },
+  cardCompleted: {
+    borderColor: '#DCE1FC',
+    borderBottomColor: '#CFD6FA',
   },
   topRow: {
     flexDirection: 'row',
@@ -192,6 +218,10 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginBottom: 6,
   },
+  dayNameToday: {
+    color: '#4F46E5',
+    fontWeight: '700',
+  },
   dayPill: {
     width: 38,
     height: 38,
@@ -200,9 +230,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  dayPillPast: {
+    backgroundColor: '#F3F4F8',
+  },
   dayPillToday: {
-    borderWidth: 1,
-    borderColor: '#C7D2FE',
+    borderWidth: 1.2,
+    borderColor: '#A5B4FC',
+    backgroundColor: '#E8ECFE',
   },
   dayPillCompleted: {
     backgroundColor: '#7C83FD',
@@ -217,7 +251,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#6366F1',
   },
+  dayNumTextPast: {
+    color: '#94A3B8',
+  },
   dayNumTextToday: {
     fontWeight: '800',
+    color: '#4F46E5',
   },
 });
