@@ -45,16 +45,20 @@ habit-tracker/
 │   │   │   ├── AddHabitModal.tsx          # New habit creation modal
 │   │   │   ├── HabitActionSheet.tsx       # Habit action bottom sheet modal
 │   │   │   ├── HabitCardList.tsx          # Single-column habit card with striped bar
-│   │   │   ├── HabitCardDual.tsx          # 2-column compact habit card
-│   │   │   └── HabitCardGrid.tsx          # 4-column compact habit card
+│   │   │   ├── HabitCardDual.tsx          # Weekly 7-day expanded habit card
+│   │   │   ├── HabitCardGrid.tsx          # 15-week habit contribution heatmap card
+│   │   │   ├── HomeHabitCarousel.tsx      # Pre-mounted 3-panel UI-thread layout switcher
+│   │   │   └── CardPatternBackdrop.tsx    # Lightweight diagonal stationery card texture
 │   │   ├── stats/
 │   │   │   ├── ConsistencyChart.tsx  # Daily vertical bar chart series
 │   │   │   ├── StatsMetricCards.tsx  # 2x2 metric tiles (Consistency, Done, Missed, Run)
 │   │   │   ├── SpeedometerArc.tsx    # SVG arc gauge with 3-step unlock milestone
 │   │   │   └── ReflectionNoteCard.tsx# "How is it going? Write note" card
 │   │   └── profile/
-│   │       ├── ProfileHero.tsx       # Lavender header with avatar & email
-│   │       └── UpgradeProCard.tsx    # Pro benefits banner with gold crown
+│   │       ├── ProfileHero.tsx       # Lavender spotlight grid header with avatar & email
+│   │       ├── UpgradeProCard.tsx    # Grid-textured Pro benefits banner with gold crown
+│   │       ├── SettingsSectionCard.tsx # Categorized settings rows, toggles & Sign Out card
+│   │       └── ProfileActionModals.tsx # Interactive profile, preferences, reminder & export sheets
 │   ├── features/                     # Domain Feature Logic, Headless Hooks & Stores
 │   │   ├── habits/
 │   │   │   ├── hooks/
@@ -62,6 +66,9 @@ habit-tracker/
 │   │   │   │   └── useHabitActionSheet.ts# Modal actions, progress ratios, weekdays
 │   │   │   └── stores/
 │   │   │       └── habitStore.ts         # Reactive Zustand habit store
+│   │   ├── profile/
+│   │   │   └── hooks/
+│   │   │       └── useProfileSettings.ts # Profile state, toggles, export & modal routing
 │   │   └── stats/
 │   │       └── hooks/
 │   │           └── useHabitStats.ts      # Analytics calculations & note persistence

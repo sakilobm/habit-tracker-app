@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Svg, { Defs, Pattern, Line, Rect, RadialGradient, Stop, Mask } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface ProfileHeroProps {
@@ -10,90 +11,137 @@ interface ProfileHeroProps {
 }
 
 /**
- * Profile Hero Card (Exact match to Routinr Screenshot 5)
- * Lavender/indigo gradient header with avatar, edit badge, name, and email.
+ * Profile Hero Card (Pixel-Matched to Routinr Profile Screen)
+ * #7C83FD header with radial-faded 22x22 spotlight grid & accent tiles behind avatar,
+ * thick white inner avatar frame, lavender edit pencil badge, name & email.
  */
-export const ProfileHero: React.FC<ProfileHeroProps> = ({ name, email, onEditPress }) => {
+export const ProfileHero: React.FC<ProfileHeroProps> = React.memo(({ name, email, onEditPress }) => {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const padTop = Math.max(insets.top, 24) + 36;
+  const heroHeight = padTop + 196;
+  const cx = width / 2;
+  const cy = padTop + 52;
 
   return (
-    <View style={[styles.container, { paddingTop: Math.max(insets.top, 20) + 16 }]}>
-      {/* Background circular ripple decor */}
-      <View style={styles.rippleDecor} />
+    <View style={[styles.container, { paddingTop: padTop, minHeight: heroHeight }]}>
+      {/* Spotlight Grid Backdrop with Subtle Accent Tiles */}
+      <Svg width={width} height={heroHeight + 10} style={styles.gridSvg} pointerEvents="none">
+        <Defs>
+          <Pattern id="profileHeroGrid" width="22" height="22" patternUnits="userSpaceOnUse">
+            <Line x1="22" y1="0" x2="22" y2="22" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
+            <Line x1="0" y1="22" x2="22" y2="22" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
+          </Pattern>
+          <RadialGradient id="gridFadeGrad" cx="50%" cy="46%" r="44%">
+            <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
+            <Stop offset="62%" stopColor="#FFFFFF" stopOpacity="0.45" />
+            <Stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+          </RadialGradient>
+          <Mask id="gridSpotlightMask">
+            <Rect x="0" y="0" width={width} height={heroHeight + 10} fill="url(#gridFadeGrad)" />
+          </Mask>
+        </Defs>
 
-      {/* Avatar Container */}
-      <View style={styles.avatarWrapper}>
-        <View style={styles.avatar}>
-          <Ionicons name="person" size={42} color="#FFFFFF" />
+        <Rect
+          x={cx - 120}
+          y={cy - 106}
+          width="240"
+          height="212"
+          fill="url(#profileHeroGrid)"
+          mask="url(#gridSpotlightMask)"
+        />
+        {/* Subtle filled grid accent squares matching Routinr spotlight */}
+        <Rect x={cx - 72} y={cy - 18} width="22" height="22" fill="rgba(255,255,255,0.07)" />
+        <Rect x={cx + 50} y={cy - 40} width="22" height="22" fill="rgba(255,255,255,0.06)" />
+        <Rect x={cx + 28} y={cy + 26} width="22" height="22" fill="rgba(255,255,255,0.07)" />
+      </Svg>
+
+      {/* Avatar Double-Halo Ring + Pencil Edit Badge */}
+      <TouchableOpacity style={styles.avatarOuterHalo} onPress={onEditPress} activeOpacity={0.85}>
+        <View style={styles.avatarInnerRing}>
+          <View style={styles.avatar}>
+            <Ionicons name="person" size={32} color="#FFFFFF" />
+          </View>
         </View>
-        <TouchableOpacity style={styles.editBadge} onPress={onEditPress} activeOpacity={0.8}>
-          <Ionicons name="pencil" size={14} color="#FFFFFF" />
-        </TouchableOpacity>
-      </View>
+        <View style={styles.editBadge}>
+          <Ionicons name="pencil" size={12} color="#FFFFFF" />
+        </View>
+      </TouchableOpacity>
 
-      {/* Name and Email */}
+      {/* Display Name & Email */}
       <Text style={styles.nameText}>{name}</Text>
       <Text style={styles.emailText}>{email}</Text>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#818CF8', // Soft lavender purple from screenshot
-    paddingTop: 36,
+    backgroundColor: '#7C83FD',
     paddingBottom: 28,
     alignItems: 'center',
-    borderBottomLeftRadius: 36,
-    borderBottomRightRadius: 36,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
     overflow: 'hidden',
     position: 'relative',
   },
-  rippleDecor: {
+  gridSvg: {
     position: 'absolute',
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    top: -40,
+    top: 0,
+    left: 0,
   },
-  avatarWrapper: {
-    position: 'relative',
-    marginBottom: 14,
-  },
-  avatar: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-    backgroundColor: '#4F46E5',
+  avatarOuterHalo: {
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    backgroundColor: 'rgba(255, 255, 255, 0.24)',
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 3,
-    borderColor: 'rgba(255, 255, 255, 0.6)',
+    marginBottom: 16,
+    position: 'relative',
+  },
+  avatarInnerRing: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatar: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#545EE8',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   editBadge: {
     position: 'absolute',
-    bottom: 2,
-    right: 2,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: '#6366F1',
+    bottom: 13,
+    right: 12,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#7C83FD',
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
+    shadowColor: '#1E293B',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.16,
+    shadowRadius: 3,
+    elevation: 3,
   },
   nameText: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 19,
+    fontWeight: '700',
     color: '#FFFFFF',
-    marginBottom: 4,
+    marginBottom: 5,
+    letterSpacing: -0.2,
   },
   emailText: {
-    fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.85)',
-    fontWeight: '500',
+    fontSize: 13.5,
+    color: 'rgba(255, 255, 255, 0.88)',
+    fontWeight: '400',
   },
 });
-

@@ -1,136 +1,130 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useMemo } from 'react';
+import { View, StyleSheet, ScrollView } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProfileHero } from '../../components/profile/ProfileHero';
 import { UpgradeProCard } from '../../components/profile/UpgradeProCard';
+import { SettingsSectionCard, SignOutCard, SettingsRowConfig } from '../../components/profile/SettingsSectionCard';
+import { ProfileActionModals } from '../../components/profile/ProfileActionModals';
+import { useProfileSettings } from '../../features/profile/hooks/useProfileSettings';
 
 /**
- * Profile View Shell (Declarative, < 120 lines)
- * Exact match to Routinr Screenshot 5.
+ * Declarative Profile & Settings View Shell (< 150 lines)
+ * Matches Routinr Profile/Settings screenshots with categorized cards, switches & modals.
  */
 export default function ProfileScreen() {
+  const insets = useSafeAreaInsets();
+  const {
+    settings,
+    habits,
+    categoryBreakdown,
+    activeSheet,
+    openSheet,
+    closeSheet,
+    handleOpenReports,
+    handleToggleCloudSync,
+    handleUpdateSetting,
+    handleSaveProfile,
+    handleShareExport,
+  } = useProfileSettings();
+
+  const sections = useMemo<{ title: string; items: SettingsRowConfig[] }[]>(
+    () => [
+      {
+        title: 'Account',
+        items: [
+          { id: 'edit', icon: 'person-circle-outline', title: 'Edit Profile', subtitle: 'Update your name, photo, and basic details', onPress: () => openSheet('edit_profile') },
+          { id: 'prefs', icon: 'settings-outline', title: 'Preferences', subtitle: 'Customize your app experience', onPress: () => openSheet('preferences') },
+          { id: 'lang', icon: 'language-outline', title: 'Language', subtitle: settings.language, onPress: () => openSheet('language') },
+          { id: 'notif', icon: 'notifications-outline', title: 'Reminders & Notifications', subtitle: 'Manage your notification preferences', onPress: () => openSheet('reminders') },
+        ],
+      },
+      {
+        title: 'Habits',
+        items: [
+          { id: 'cats', icon: 'grid-outline', title: 'Habit Categories', subtitle: 'Manage and organize your habits', onPress: () => openSheet('categories') },
+          { id: 'chal', icon: 'people-outline', title: 'My Challenges', subtitle: 'Track habits with family and friends', onPress: () => openSheet('challenges') },
+          { id: 'order', icon: 'layers-outline', customGlyph: 'habit_order', title: 'Habit Order', subtitle: 'Arrange the order habits appear on home', onPress: () => openSheet('habit_order') },
+          { id: 'reports', icon: 'document-text-outline', title: 'Habit Reports', subtitle: 'Weekly and monthly progress breakdown', onPress: handleOpenReports },
+          { id: 'arch', icon: 'archive-outline', title: 'Archived Habits', subtitle: 'Explore your past activity and consistency', onPress: () => openSheet('archived') },
+        ],
+      },
+      {
+        title: 'Data & Sync',
+        items: [
+          { id: 'apps', icon: 'link-outline', title: 'Connected Apps', subtitle: 'Manage health, calendar, and third-party sync', onPress: () => openSheet('connected_apps') },
+          { id: 'sync', icon: 'folder-open-outline', title: 'Cloud Sync', subtitle: settings.lastSyncedLabel, toggleValue: settings.cloudSyncEnabled, onToggleChange: handleToggleCloudSync },
+          { id: 'export', icon: 'server-outline', title: 'Import or Export Data', subtitle: 'Download or upload CSV or JSON', onPress: () => openSheet('export_data') },
+        ],
+      },
+      {
+        title: 'Privacy & Security',
+        items: [
+          { id: 'lock', icon: 'lock-closed-outline', title: 'App Lock', subtitle: 'App PIN, Face ID / Fingerprint', onPress: () => openSheet('app_lock') },
+          { id: 'pass', icon: 'keypad-outline', title: 'Change Password', subtitle: 'Update your account password securely', onPress: () => openSheet('change_password') },
+          { id: 'priv', icon: 'shield-outline', title: 'Account Privacy', subtitle: 'Manage privacy and account data controls', onPress: () => openSheet('account_privacy') },
+        ],
+      },
+      {
+        title: 'Support',
+        items: [
+          { id: 'faq', icon: 'help-circle-outline', title: 'Help & FAQ', onPress: () => openSheet('help_faq') },
+          { id: 'contact', icon: 'mail-outline', title: 'Contact Support', onPress: () => openSheet('contact_support') },
+          { id: 'feedback', icon: 'chatbox-ellipses-outline', title: 'Send Feedback', onPress: () => openSheet('send_feedback') },
+          { id: 'rate', icon: 'star-outline', title: 'Rate Routinr', onPress: () => openSheet('rate_app') },
+        ],
+      },
+      {
+        title: 'About',
+        items: [
+          { id: 'about', icon: 'information-circle-outline', title: 'About Routinr', onPress: () => openSheet('about') },
+          { id: 'terms', icon: 'document-outline', title: 'Terms & Conditions', onPress: () => openSheet('terms') },
+          { id: 'policy', icon: 'shield-checkmark-outline', title: 'Privacy Policy', onPress: () => openSheet('privacy_policy') },
+        ],
+      },
+    ],
+    [settings.language, settings.lastSyncedLabel, settings.cloudSyncEnabled, openSheet, handleOpenReports, handleToggleCloudSync]
+  );
+
+  const bottomPadding = Math.max(insets.bottom, 16) + 112;
+
   return (
-    <View style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Lavender Curved Hero Header */}
+    <View style={styles.container}>
+      <StatusBar style="light" />
+      <ScrollView
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomPadding }]}
+        showsVerticalScrollIndicator={false}
+      >
         <ProfileHero
-          name="Sakil obm"
-          email="b.sakilobm@gmail.com"
-          onEditPress={() => {}}
+          name={settings.name}
+          email={settings.email}
+          onEditPress={() => openSheet('edit_profile')}
         />
 
-        {/* Upgrade to Pro Card */}
-        <UpgradeProCard onUpgradePress={() => {}} />
+        <UpgradeProCard onUpgradePress={() => openSheet('upgrade_pro')} />
 
-        {/* Account Section */}
-        <View style={styles.sectionContainer}>
-          <Text style={styles.sectionTitle}>Account</Text>
+        {sections.map((section) => (
+          <SettingsSectionCard key={section.title} title={section.title} items={section.items} />
+        ))}
 
-          <View style={styles.menuCard}>
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={styles.menuLeft}>
-                <View style={styles.menuIconPill}>
-                  <Ionicons name="person-outline" size={18} color="#475569" />
-                </View>
-                <View>
-                  <Text style={styles.menuTitle}>Edit Profile</Text>
-                  <Text style={styles.menuSubtitle}>Update your name, photo, and basics</Text>
-                </View>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={styles.menuLeft}>
-                <View style={styles.menuIconPill}>
-                  <Ionicons name="notifications-outline" size={18} color="#475569" />
-                </View>
-                <View>
-                  <Text style={styles.menuTitle}>Notifications & Reminders</Text>
-                  <Text style={styles.menuSubtitle}>Set daily morning and evening alerts</Text>
-                </View>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
-            </TouchableOpacity>
-
-            <TouchableOpacity style={[styles.menuItem, styles.menuItemLast]}>
-              <View style={styles.menuLeft}>
-                <View style={styles.menuIconPill}>
-                  <Ionicons name="cloud-download-outline" size={18} color="#475569" />
-                </View>
-                <View>
-                  <Text style={styles.menuTitle}>Data Backup & Export</Text>
-                  <Text style={styles.menuSubtitle}>SQLite local vault status: Active</Text>
-                </View>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
-            </TouchableOpacity>
-          </View>
-        </View>
+        <SignOutCard onPress={() => openSheet('sign_out')} />
       </ScrollView>
+
+      <ProfileActionModals
+        activeSheet={activeSheet}
+        settings={settings}
+        habits={habits}
+        categoryBreakdown={categoryBreakdown}
+        onClose={closeSheet}
+        onSaveProfile={handleSaveProfile}
+        onUpdateSetting={handleUpdateSetting}
+        onShareExport={handleShareExport}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#818CF8', // Top bleed matching lavender header
-  },
-  scrollContent: {
-    backgroundColor: '#F8FAFC',
-    paddingBottom: 90,
-  },
-  sectionContainer: {
-    paddingHorizontal: 16,
-    marginTop: 24,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#0F172A',
-    marginBottom: 12,
-  },
-  menuCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#EEF2F6',
-    paddingHorizontal: 16,
-  },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F8FAFC',
-  },
-  menuItemLast: {
-    borderBottomWidth: 0,
-  },
-  menuLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  menuIconPill: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: '#F1F5F9',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  menuTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#1E293B',
-  },
-  menuSubtitle: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
-  },
+  container: { flex: 1, backgroundColor: '#F6F7FB' },
+  scrollContent: { backgroundColor: '#F6F7FB' },
 });
-
