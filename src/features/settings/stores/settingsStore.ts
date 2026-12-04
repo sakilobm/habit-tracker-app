@@ -5,12 +5,51 @@ import { settingsRepository } from '../../../services/db/settingsRepository';
 export type ColorMode = 'light' | 'dark' | 'system';
 export type AccentColorKey = 'purple' | 'teal' | 'coral' | 'amber' | 'pink' | 'blue';
 export type BackgroundPatternType = 'lines' | 'grid' | 'dots';
-export type HomeCardStyle = 'classic' | 'compact' | 'minimal';
-export type HeaderCollapseMode = 'drop' | 'pin';
-export type NavBarStyle = 'flat' | 'floating';
-export type NavBarCurve = 'dip' | 'flat';
-export type NavBarCorners = 'rounded' | 'square';
-export type FirstDayOfWeek = 'monday' | 'sunday';
+export type HomeCardStyle =
+  | 'classic'
+  | 'liquid_glass'
+  | 'aurora'
+  | 'halo'
+  | 'crystal'
+  | 'frost'
+  | 'tinted'
+  | 'glow'
+  | 'ribbon'
+  | 'chips'
+  | 'outline'
+  | 'compact'
+  | 'minimal';
+export type HeaderCollapseMode = 'liquid' | 'drop' | 'notch';
+export type NavBarStyle = 'notch' | 'liquid_glass' | 'flat';
+export type NavBarCurve = 'straight' | 'dip' | 'rise';
+export type NavBarCorners = 'square' | 'rounded' | 'extra_round';
+export type FirstDayOfWeek =
+  | 'monday'
+  | 'tuesday'
+  | 'wednesday'
+  | 'thursday'
+  | 'friday'
+  | 'saturday'
+  | 'sunday';
+export type StatsCardStyleId =
+  | 'dots'
+  | 'classic'
+  | 'spotlight'
+  | 'tiles'
+  | 'split'
+  | 'minimal'
+  | 'rings'
+  | 'arc'
+  | 'halo'
+  | 'week'
+  | 'wave'
+  | 'heatmap'
+  | 'pace'
+  | 'coach'
+  | 'medals'
+  | 'scorecard';
+export type StatsCardWidth = 'full_width' | 'inset';
+export type StatsCardCorners = 'wrapped' | 'rounded' | 'flat';
 
 export interface AccentDefinition {
   key: AccentColorKey;
@@ -50,6 +89,9 @@ export interface AppSettingsData {
   cardStyle: HomeCardStyle;
   showDescriptions: boolean;
   statsCardMode: 'dots' | 'ring';
+  statsCardStyles: StatsCardStyleId[];
+  statsCardWidth: StatsCardWidth;
+  statsCardCorners: StatsCardCorners;
   headerCollapse: HeaderCollapseMode;
   // Nav bar
   navBarStyle: NavBarStyle;
@@ -57,6 +99,8 @@ export interface AppSettingsData {
   navBarCorners: NavBarCorners;
   // Days & streaks
   firstDayOfWeek: FirstDayOfWeek;
+  calendarStartHour: number; // 0..23
+  calendarEndHour: number;   // 1..24
   calendarHours: string;
   streakProtection: boolean;
   // Account & sync
@@ -83,11 +127,16 @@ const DEFAULT_SETTINGS: AppSettingsData = {
   cardStyle: 'classic',
   showDescriptions: false,
   statsCardMode: 'dots',
+  statsCardStyles: ['dots'],
+  statsCardWidth: 'full_width',
+  statsCardCorners: 'wrapped',
   headerCollapse: 'drop',
   navBarStyle: 'flat',
   navBarCurve: 'dip',
   navBarCorners: 'rounded',
   firstDayOfWeek: 'monday',
+  calendarStartHour: 6,
+  calendarEndHour: 22,
   calendarHours: '6:00 AM – 10:00 PM',
   streakProtection: true,
   cloudSyncEnabled: true,
@@ -103,6 +152,7 @@ interface SettingsStoreState extends AppSettingsData {
   isHydrated: boolean;
   hydrateSettings: () => Promise<void>;
   updateSetting: <K extends keyof AppSettingsData>(key: K, value: AppSettingsData[K]) => void;
+  updateSettingsMany: (patch: Partial<AppSettingsData>) => void;
   updateProfile: (patch: Pick<AppSettingsData, 'fullName' | 'birthday' | 'gender' | 'location' | 'photoUri'>) => void;
 }
 
@@ -120,6 +170,12 @@ function parseSettings(raw: Record<string, string>): Partial<AppSettingsData> {
         parsed[k] = v;
       }
     }
+  }
+  if (parsed.headerCollapse === 'pin') parsed.headerCollapse = 'drop';
+  if (parsed.navBarStyle === 'floating') parsed.navBarStyle = 'liquid_glass';
+  if (parsed.navBarCurve === 'flat') parsed.navBarCurve = 'straight';
+  if (!Array.isArray(parsed.statsCardStyles) || parsed.statsCardStyles.length === 0) {
+    parsed.statsCardStyles = parsed.statsCardMode === 'ring' ? ['classic'] : ['dots'];
   }
   return parsed as Partial<AppSettingsData>;
 }
@@ -147,6 +203,19 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
     set({ [key]: value } as Partial<SettingsStoreState>);
     requestAnimationFrame(() => {
       void settingsRepository.setAsync(key, serializeSetting(value)).catch(() => {
+        // Non-fatal fallback in memory
+      });
+    });
+  },
+
+  updateSettingsMany: (patch) => {
+    set(patch as Partial<SettingsStoreState>);
+    const serialized: Record<string, string> = {};
+    for (const [k, v] of Object.entries(patch)) {
+      serialized[k] = serializeSetting(v);
+    }
+    requestAnimationFrame(() => {
+      void settingsRepository.setManyAsync(serialized).catch(() => {
         // Non-fatal fallback in memory
       });
     });

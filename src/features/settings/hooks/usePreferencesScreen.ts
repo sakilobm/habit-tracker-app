@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import {
@@ -15,22 +15,31 @@ import {
   NavBarCorners,
   FirstDayOfWeek,
 } from '../stores/settingsStore';
+import {
+  CARD_STYLE_PRESETS,
+  NAV_BAR_CORNERS_OPTIONS,
+  NAV_BAR_STYLE_OPTIONS,
+  PreferenceSheetType,
+  STATS_CARD_CORNERS_OPTIONS,
+  STATS_CARD_STYLES,
+  STATS_CARD_WIDTH_OPTIONS,
+  formatCalendarHoursRange,
+} from '../constants/preferenceOptions';
 
-const CARD_STYLE_CYCLE: HomeCardStyle[] = ['classic', 'compact', 'minimal'];
 const STATS_CARD_CYCLE: ('dots' | 'ring')[] = ['dots', 'ring'];
-const HOURS_CYCLE = ['6:00 AM – 10:00 PM', '5:00 AM – 11:00 PM', '12:00 AM – 11:59 PM'];
 
 function cap(str: string): string {
   return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
 /**
- * Headless Hook: Preferences, Colors & Style Screens
+ * Headless Hook: Preferences, Colors, Style & Calendar Hours Screens
  * Uses fine-grained Zustand selectors so unrelated preference changes never re-render
  * background screens in the stack.
  */
 export function usePreferencesScreen() {
   const router = useRouter();
+  const [activeSheet, setActiveSheet] = useState<PreferenceSheetType>(null);
 
   const colorMode = useSettingsStore((s) => s.colorMode);
   const accentColor = useSettingsStore((s) => s.accentColor);
@@ -38,12 +47,16 @@ export function usePreferencesScreen() {
   const cornerRadiusLevel = useSettingsStore((s) => s.cornerRadiusLevel);
   const cardStyle = useSettingsStore((s) => s.cardStyle);
   const showDescriptions = useSettingsStore((s) => s.showDescriptions);
-  const statsCardMode = useSettingsStore((s) => s.statsCardMode);
+  const statsCardStyles = useSettingsStore((s) => s.statsCardStyles);
+  const statsCardWidth = useSettingsStore((s) => s.statsCardWidth);
+  const statsCardCorners = useSettingsStore((s) => s.statsCardCorners);
   const headerCollapse = useSettingsStore((s) => s.headerCollapse);
   const navBarStyle = useSettingsStore((s) => s.navBarStyle);
   const navBarCurve = useSettingsStore((s) => s.navBarCurve);
   const navBarCorners = useSettingsStore((s) => s.navBarCorners);
   const firstDayOfWeek = useSettingsStore((s) => s.firstDayOfWeek);
+  const calendarStartHour = useSettingsStore((s) => s.calendarStartHour);
+  const calendarEndHour = useSettingsStore((s) => s.calendarEndHour);
   const calendarHours = useSettingsStore((s) => s.calendarHours);
   const streakProtection = useSettingsStore((s) => s.streakProtection);
   const hapticsEnabled = useSettingsStore((s) => s.hapticsEnabled);
@@ -56,12 +69,16 @@ export function usePreferencesScreen() {
       cornerRadiusLevel,
       cardStyle,
       showDescriptions,
-      statsCardMode,
+      statsCardStyles,
+      statsCardWidth,
+      statsCardCorners,
       headerCollapse,
       navBarStyle,
       navBarCurve,
       navBarCorners,
       firstDayOfWeek,
+      calendarStartHour,
+      calendarEndHour,
       calendarHours,
       streakProtection,
     }),
@@ -72,12 +89,16 @@ export function usePreferencesScreen() {
       cornerRadiusLevel,
       cardStyle,
       showDescriptions,
-      statsCardMode,
+      statsCardStyles,
+      statsCardWidth,
+      statsCardCorners,
       headerCollapse,
       navBarStyle,
       navBarCurve,
       navBarCorners,
       firstDayOfWeek,
+      calendarStartHour,
+      calendarEndHour,
       calendarHours,
       streakProtection,
     ]
@@ -97,19 +118,27 @@ export function usePreferencesScreen() {
     buzz();
   }, [router, buzz]);
 
-  const cycleCardStyle = useCallback(() => {
+  const openCalendarHours = useCallback(() => {
+    router.push('/settings/calendar-hours');
     buzz();
-    const { updateSetting, cardStyle: current } = useSettingsStore.getState();
-    const idx = CARD_STYLE_CYCLE.indexOf(current);
-    updateSetting('cardStyle', CARD_STYLE_CYCLE[(idx + 1) % CARD_STYLE_CYCLE.length]);
-  }, [buzz]);
+  }, [router, buzz]);
 
-  const cycleStatsCardMode = useCallback(() => {
+  const openStatsCard = useCallback(() => {
+    router.push('/settings/stats-card');
     buzz();
-    const { updateSetting, statsCardMode: current } = useSettingsStore.getState();
-    const idx = STATS_CARD_CYCLE.indexOf(current);
-    updateSetting('statsCardMode', STATS_CARD_CYCLE[(idx + 1) % STATS_CARD_CYCLE.length]);
-  }, [buzz]);
+  }, [router, buzz]);
+
+  const openSheet = useCallback(
+    (sheet: Exclude<PreferenceSheetType, null>) => {
+      buzz();
+      setActiveSheet(sheet);
+    },
+    [buzz]
+  );
+
+  const closeSheet = useCallback(() => {
+    setActiveSheet(null);
+  }, []);
 
   const toggleShowDescriptions = useCallback(
     (val: boolean) => {
@@ -119,52 +148,71 @@ export function usePreferencesScreen() {
     [buzz]
   );
 
-  const toggleHeaderCollapse = useCallback(() => {
-    buzz();
-    const { updateSetting, headerCollapse: current } = useSettingsStore.getState();
-    const next: HeaderCollapseMode = current === 'drop' ? 'pin' : 'drop';
-    updateSetting('headerCollapse', next);
-  }, [buzz]);
-
-  const toggleNavBarStyle = useCallback(() => {
-    buzz();
-    const { updateSetting, navBarStyle: current } = useSettingsStore.getState();
-    const next: NavBarStyle = current === 'flat' ? 'floating' : 'flat';
-    updateSetting('navBarStyle', next);
-  }, [buzz]);
-
-  const toggleNavBarCurve = useCallback(() => {
-    buzz();
-    const { updateSetting, navBarCurve: current } = useSettingsStore.getState();
-    const next: NavBarCurve = current === 'dip' ? 'flat' : 'dip';
-    updateSetting('navBarCurve', next);
-  }, [buzz]);
-
-  const toggleNavBarCorners = useCallback(() => {
-    buzz();
-    const { updateSetting, navBarCorners: current } = useSettingsStore.getState();
-    const next: NavBarCorners = current === 'rounded' ? 'square' : 'rounded';
-    updateSetting('navBarCorners', next);
-  }, [buzz]);
-
-  const toggleFirstDay = useCallback(() => {
-    buzz();
-    const { updateSetting, firstDayOfWeek: current } = useSettingsStore.getState();
-    const next: FirstDayOfWeek = current === 'monday' ? 'sunday' : 'monday';
-    updateSetting('firstDayOfWeek', next);
-  }, [buzz]);
-
-  const cycleCalendarHours = useCallback(() => {
-    buzz();
-    const { updateSetting, calendarHours: current } = useSettingsStore.getState();
-    const idx = HOURS_CYCLE.indexOf(current);
-    updateSetting('calendarHours', HOURS_CYCLE[(idx + 1) % HOURS_CYCLE.length]);
-  }, [buzz]);
-
   const toggleStreakProtection = useCallback(
     (val: boolean) => {
       buzz();
       useSettingsStore.getState().updateSetting('streakProtection', val);
+    },
+    [buzz]
+  );
+
+  const selectCardStyle = useCallback(
+    (val: HomeCardStyle) => {
+      buzz();
+      useSettingsStore.getState().updateSetting('cardStyle', val);
+    },
+    [buzz]
+  );
+
+  const selectHeaderCollapse = useCallback(
+    (val: HeaderCollapseMode) => {
+      buzz();
+      useSettingsStore.getState().updateSetting('headerCollapse', val);
+    },
+    [buzz]
+  );
+
+  const selectNavBarStyle = useCallback(
+    (val: NavBarStyle) => {
+      buzz();
+      useSettingsStore.getState().updateSetting('navBarStyle', val);
+    },
+    [buzz]
+  );
+
+  const selectNavBarCurve = useCallback(
+    (val: NavBarCurve) => {
+      buzz();
+      useSettingsStore.getState().updateSetting('navBarCurve', val);
+    },
+    [buzz]
+  );
+
+  const selectNavBarCorners = useCallback(
+    (val: NavBarCorners) => {
+      buzz();
+      useSettingsStore.getState().updateSetting('navBarCorners', val);
+    },
+    [buzz]
+  );
+
+  const selectFirstDay = useCallback(
+    (val: FirstDayOfWeek) => {
+      buzz();
+      useSettingsStore.getState().updateSetting('firstDayOfWeek', val);
+    },
+    [buzz]
+  );
+
+  const updateCalendarHoursRange = useCallback(
+    (startHour: number, endHour: number) => {
+      buzz();
+      const formatted = formatCalendarHoursRange(startHour, endHour);
+      useSettingsStore.getState().updateSettingsMany({
+        calendarStartHour: startHour,
+        calendarEndHour: endHour,
+        calendarHours: formatted,
+      });
     },
     [buzz]
   );
@@ -219,29 +267,63 @@ export function usePreferencesScreen() {
     return `${patternLabel} · ${radiusLabel} corners`;
   }, [backgroundPattern, cornerRadiusLevel]);
 
+  const cardStyleLabel = useMemo(
+    () => CARD_STYLE_PRESETS.find((p) => p.id === cardStyle)?.title ?? 'Classic',
+    [cardStyle]
+  );
+
+  const navBarStyleLabel = useMemo(
+    () => NAV_BAR_STYLE_OPTIONS.find((o) => o.id === navBarStyle)?.title ?? 'Flat',
+    [navBarStyle]
+  );
+
+  const navBarCornersLabel = useMemo(
+    () => NAV_BAR_CORNERS_OPTIONS.find((o) => o.id === navBarCorners)?.title ?? 'Rounded',
+    [navBarCorners]
+  );
+
+  const statsCardSummary = useMemo(() => {
+    const firstStyleTitle =
+      STATS_CARD_STYLES.find((s) => s.id === statsCardStyles[0])?.title ?? 'Dots';
+    const styleTxt =
+      statsCardStyles.length > 1
+        ? `${firstStyleTitle} +${statsCardStyles.length - 1}`
+        : firstStyleTitle;
+    const widthTxt =
+      STATS_CARD_WIDTH_OPTIONS.find((w) => w.id === statsCardWidth)?.title ?? 'Full width';
+    const cornerTxt =
+      STATS_CARD_CORNERS_OPTIONS.find((c) => c.id === statsCardCorners)?.title.toLowerCase() ??
+      'wrapped';
+    return `${styleTxt} · ${widthTxt}, ${cornerTxt}`;
+  }, [statsCardStyles, statsCardWidth, statsCardCorners]);
+
   return {
     state,
+    activeSheet,
     colorsSummary,
     styleSummary,
-    cardStyleLabel: cap(cardStyle),
+    cardStyleLabel,
     headerCollapseLabel: cap(headerCollapse),
-    navBarStyleLabel: cap(navBarStyle),
+    navBarStyleLabel,
     navBarCurveLabel: cap(navBarCurve),
-    navBarCornersLabel: cap(navBarCorners),
+    navBarCornersLabel,
     firstDayLabel: cap(firstDayOfWeek),
-    statsCardSummary: statsCardMode === 'dots' ? 'Dots · Full width, wrapped' : 'Ring · Compact summary',
+    statsCardSummary,
     openColors,
     openStyle,
-    cycleCardStyle,
-    cycleStatsCardMode,
+    openCalendarHours,
+    openStatsCard,
+    openSheet,
+    closeSheet,
     toggleShowDescriptions,
-    toggleHeaderCollapse,
-    toggleNavBarStyle,
-    toggleNavBarCurve,
-    toggleNavBarCorners,
-    toggleFirstDay,
-    cycleCalendarHours,
     toggleStreakProtection,
+    selectCardStyle,
+    selectHeaderCollapse,
+    selectNavBarStyle,
+    selectNavBarCurve,
+    selectNavBarCorners,
+    selectFirstDay,
+    updateCalendarHoursRange,
     selectColorMode,
     selectAccentColor,
     selectBackgroundPattern,

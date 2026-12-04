@@ -5,7 +5,12 @@ import Svg, { Path } from 'react-native-svg';
 import { HabitWithStatus } from '../../types/habit';
 import { HabitHeatmapData } from '../../features/habits/hooks/useHomeHabits';
 import { BeautifulHabitIcon } from './BeautifulHabitIcon';
-import { CardPatternBackdrop } from './CardPatternBackdrop';
+import { getCardPresetAppearance, HabitCardSurfaceDecor } from './HabitCardSurface';
+import {
+  ACCENT_PALETTES,
+  CORNER_RADIUS_VALUES,
+  useSettingsStore,
+} from '../../features/settings/stores/settingsStore';
 
 interface HabitCardGridProps {
   habit: HabitWithStatus;
@@ -30,6 +35,12 @@ export const HabitCardGrid: React.FC<HabitCardGridProps> = React.memo(({
   onPress,
   onToggle,
 }) => {
+  const cardStyle = useSettingsStore((s) => s.cardStyle);
+  const cornerRadiusLevel = useSettingsStore((s) => s.cornerRadiusLevel);
+  const accent = ACCENT_PALETTES[useSettingsStore((s) => s.accentColor)];
+  const cardRadius = CORNER_RADIUS_VALUES[cornerRadiusLevel] ?? 24;
+  const presetSurface = getCardPresetAppearance(cardStyle, accent);
+
   const completionPct = habit.isCompleted
     ? 100
     : Math.round((habit.currentValue / Math.max(habit.targetCount, 1)) * 100);
@@ -37,15 +48,31 @@ export const HabitCardGrid: React.FC<HabitCardGridProps> = React.memo(({
 
   return (
     <TouchableOpacity
-      style={[styles.card, habit.isCompleted && styles.cardCompleted]}
+      style={[
+        styles.card,
+        presetSurface.container,
+        { borderRadius: cardRadius },
+        habit.isCompleted && styles.cardCompleted,
+      ]}
       onPress={() => onPress(habit)}
       activeOpacity={0.88}
     >
-      <CardPatternBackdrop isCompleted={habit.isCompleted} />
+      <HabitCardSurfaceDecor
+        cardStyle={cardStyle}
+        accent={accent}
+        isCompleted={habit.isCompleted}
+        uid={`grid_${habit.id}`}
+      />
 
       {/* Header Row: Icon, Title, Meta Chips & Quick Today Check Toggle */}
       <View style={styles.topRow}>
-        <BeautifulHabitIcon icon={habit.icon} title={habit.title} size={44} />
+        <BeautifulHabitIcon
+          icon={habit.icon}
+          title={habit.title}
+          size={presetSurface.isCompact ? 40 : 44}
+          filled={presetSurface.useFilledIcon}
+          halo={presetSurface.iconHalo}
+        />
 
         <View style={styles.textContainer}>
           <Text style={styles.title} numberOfLines={1}>
@@ -71,7 +98,7 @@ export const HabitCardGrid: React.FC<HabitCardGridProps> = React.memo(({
         </View>
 
         <TouchableOpacity
-          style={[styles.checkButton, habit.isCompleted && styles.checkButtonCompleted]}
+          style={[styles.checkButton, habit.isCompleted && [styles.checkButtonCompleted, { backgroundColor: accent.primary }]]}
           onPress={() => onToggle(habit.id)}
           activeOpacity={0.7}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -104,12 +131,12 @@ export const HabitCardGrid: React.FC<HabitCardGridProps> = React.memo(({
               {heatmap.todayPath.length > 0 && (
                 <Path
                   d={heatmap.todayPath}
-                  fill="#EEF0FE"
-                  stroke="#7C83FD"
+                  fill={accent.tint}
+                  stroke={accent.primary}
                   strokeWidth={1.6}
                 />
               )}
-              {heatmap.donePath.length > 0 && <Path d={heatmap.donePath} fill="#7C83FD" />}
+              {heatmap.donePath.length > 0 && <Path d={heatmap.donePath} fill={accent.primary} />}
             </Svg>
           </View>
         </View>
@@ -131,7 +158,7 @@ export const HabitCardGrid: React.FC<HabitCardGridProps> = React.memo(({
             <Text style={styles.legendText}>Today</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#7C83FD' }]} />
+            <View style={[styles.legendDot, { backgroundColor: accent.primary }]} />
             <Text style={styles.legendText}>Done</Text>
           </View>
         </View>

@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HabitLayoutMode } from '../../types/habit';
 import { format, startOfWeek, addDays } from 'date-fns';
 import { ACCENT_PALETTES, useSettingsStore } from '../../features/settings/stores/settingsStore';
+import { WEEK_STARTS_ON_MAP } from '../../features/settings/constants/preferenceOptions';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -91,6 +92,8 @@ export const HomeHeaderWithCalendar: React.FC<HomeHeaderWithCalendarProps> = Rea
   const { width } = useWindowDimensions();
   const fullName = useSettingsStore((s) => s.fullName);
   const accent = ACCENT_PALETTES[useSettingsStore((s) => s.accentColor)];
+  const firstDayOfWeek = useSettingsStore((s) => s.firstDayOfWeek);
+  const headerCollapse = useSettingsStore((s) => s.headerCollapse);
   const FULL_W = Math.ceil(width) + 2;
   const cx = width / 2;
 
@@ -136,7 +139,8 @@ export const HomeHeaderWithCalendar: React.FC<HomeHeaderWithCalendarProps> = Rea
 
   const weekDays = useMemo(() => {
     const currentDate = new Date(selectedDate);
-    const weekStart = startOfWeek(currentDate, { weekStartsOn: 1 });
+    const weekStartsOn = WEEK_STARTS_ON_MAP[firstDayOfWeek] ?? 1;
+    const weekStart = startOfWeek(currentDate, { weekStartsOn });
     return [0, 1, 2, 3, 4, 5, 6].map((i) => {
       const day = addDays(weekStart, i);
       const dayStr = format(day, 'yyyy-MM-dd');
@@ -149,30 +153,30 @@ export const HomeHeaderWithCalendar: React.FC<HomeHeaderWithCalendarProps> = Rea
         isSelected,
       };
     });
-  }, [selectedDate]);
+  }, [selectedDate, firstDayOfWeek]);
 
   // ── Reference Vertical Anchor Coordinates (dp) ──
   const padTop = Math.max(insets.top, 24) + 6;
   const avTop = padTop + 4;
 
-  // Unscrolled (t = 0) -> Collapsed (t = 1) landmarks relative to avTop
+  // Unscrolled (t = 0) -> Collapsed (t = 1) landmarks honoring Preferences -> Header collapse
   const wingLavStart = avTop + 179;
-  const wingLavEnd = avTop + 54;
+  const wingLavEnd = headerCollapse === 'liquid' ? avTop + 62 : headerCollapse === 'notch' ? avTop + 66 : avTop + 54;
 
   const centerLavStart = avTop + 157;
   const centerLavP1 = avTop + 92;  // t = 0.54: touches top of pod pill
   const centerLavP2 = avTop + 115; // t = 0.68: sweeps beneath pod pill
   const centerLavP3 = avTop + 106; // t = 0.78: hugs beneath pod pill
-  const centerLavEnd = avTop + 79; // t = 1.00: collapsed chin ~6dp below pod pill
+  const centerLavEnd = headerCollapse === 'liquid' ? avTop + 62 : headerCollapse === 'notch' ? avTop + 50 : avTop + 79;
 
   const wingCradleStart = avTop + 190;
-  const wingCradleEnd = avTop + 58;
+  const wingCradleEnd = wingLavEnd + 4;
 
   const centerCradleStart = avTop + 212;
-  const centerCradleEnd = avTop + 82;
+  const centerCradleEnd = centerLavEnd + 3;
 
   const podStartTop = avTop + 164;
-  const podEndTop = avTop + 31;
+  const podEndTop = headerCollapse === 'liquid' ? avTop + 18 : headerCollapse === 'notch' ? avTop + 36 : avTop + 31;
 
   const svgHeight = centerCradleStart + 16;
 

@@ -37,53 +37,109 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const accent = ACCENT_PALETTES[useSettingsStore((s) => s.accentColor)];
+  const navBarStyle = useSettingsStore((s) => s.navBarStyle);
   const navBarCurve = useSettingsStore((s) => s.navBarCurve);
   const navBarCorners = useSettingsStore((s) => s.navBarCorners);
   const bottomInset = Math.max(insets.bottom, 0);
-  const totalBarHeight = 68 + bottomInset;
+  const isLiquidGlass = navBarStyle === 'liquid_glass';
+  const totalBarHeight = isLiquidGlass ? 64 : 68 + bottomInset;
+  const liquidBottom = Math.max(bottomInset, 10);
   const centerIndex = 2; // Split 2 tabs on left, 2 tabs on right
-  const cx = width / 2;
-  const svgHeight = totalBarHeight + 10;
-  const cornerR = navBarCorners === 'rounded' ? 16 : 0;
+  const barWidth = isLiquidGlass ? Math.max(240, width - 28) : width;
+  const cx = barWidth / 2;
+  const topOffset = 20; // Extra top room so 'rise' upward curve never clips
+  const svgHeight = totalBarHeight + topOffset + 10;
 
-  const barPath =
-    navBarCurve === 'dip'
+  const cornerR =
+    navBarCorners === 'square'
+      ? 0
+      : navBarCorners === 'extra_round'
+        ? 28
+        : 16;
+
+  const activeCurve = navBarStyle === 'notch' ? 'dip' : isLiquidGlass ? 'straight' : navBarCurve;
+
+  const barPath = isLiquidGlass
+    ? `
+        M 0 ${topOffset + 28}
+        Q 0 ${topOffset}, 28 ${topOffset}
+        L ${barWidth - 28} ${topOffset}
+        Q ${barWidth} ${topOffset}, ${barWidth} ${topOffset + 28}
+        L ${barWidth} ${topOffset + 38}
+        Q ${barWidth} ${topOffset + 64}, ${barWidth - 28} ${topOffset + 64}
+        L 28 ${topOffset + 64}
+        Q 0 ${topOffset + 64}, 0 ${topOffset + 38}
+        Z
+      `
+    : activeCurve === 'dip'
       ? `
-          M 0 ${cornerR}
-          Q 0 0, ${cornerR} 0
-          L ${cx - 52} 0
-          C ${cx - 38} 0, ${cx - 36} 36, ${cx} 36
-          C ${cx + 36} 36, ${cx + 38} 0, ${cx + 52} 0
-          L ${width - cornerR} 0
-          Q ${width} 0, ${width} ${cornerR}
-          L ${width} ${svgHeight}
+          M 0 ${topOffset + cornerR}
+          Q 0 ${topOffset}, ${cornerR} ${topOffset}
+          L ${cx - 52} ${topOffset}
+          C ${cx - 38} ${topOffset}, ${cx - 36} ${topOffset + 36}, ${cx} ${topOffset + 36}
+          C ${cx + 36} ${topOffset + 36}, ${cx + 38} ${topOffset}, ${cx + 52} ${topOffset}
+          L ${barWidth - cornerR} ${topOffset}
+          Q ${barWidth} ${topOffset}, ${barWidth} ${topOffset + cornerR}
+          L ${barWidth} ${svgHeight}
           L 0 ${svgHeight}
           Z
         `
-      : `
-          M 0 ${cornerR}
-          Q 0 0, ${cornerR} 0
-          L ${width - cornerR} 0
-          Q ${width} 0, ${width} ${cornerR}
-          L ${width} ${svgHeight}
-          L 0 ${svgHeight}
-          Z
-        `;
+      : activeCurve === 'rise'
+        ? `
+            M 0 ${topOffset + cornerR}
+            Q 0 ${topOffset}, ${cornerR} ${topOffset}
+            L ${cx - 54} ${topOffset}
+            C ${cx - 36} ${topOffset}, ${cx - 32} ${topOffset - 18}, ${cx} ${topOffset - 18}
+            C ${cx + 32} ${topOffset - 18}, ${cx + 36} ${topOffset}, ${cx + 54} ${topOffset}
+            L ${barWidth - cornerR} ${topOffset}
+            Q ${barWidth} ${topOffset}, ${barWidth} ${topOffset + cornerR}
+            L ${barWidth} ${svgHeight}
+            L 0 ${svgHeight}
+            Z
+          `
+        : `
+            M 0 ${topOffset + cornerR}
+            Q 0 ${topOffset}, ${cornerR} ${topOffset}
+            L ${barWidth - cornerR} ${topOffset}
+            Q ${barWidth} ${topOffset}, ${barWidth} ${topOffset + cornerR}
+            L ${barWidth} ${svgHeight}
+            L 0 ${svgHeight}
+            Z
+          `;
+
+  const fabTopOffset =
+    isLiquidGlass || (navBarStyle === 'flat' && activeCurve === 'straight')
+      ? 5
+      : activeCurve === 'rise'
+        ? -14
+        : -24;
 
   return (
-    <View style={[styles.container, { height: totalBarHeight }]} pointerEvents="box-none">
-      {/* SVG Notched Background honoring Preferences -> Nav bar (Curve & Corners) */}
-      <Svg width={width} height={svgHeight} style={StyleSheet.absoluteFill} pointerEvents="none">
+    <View
+      style={[
+        styles.container,
+        { height: totalBarHeight },
+        isLiquidGlass && [styles.liquidContainer, { bottom: liquidBottom }],
+      ]}
+      pointerEvents="box-none"
+    >
+      {/* SVG Backdrop honoring Preferences -> Nav bar (Style, Curve & Corners) */}
+      <Svg
+        width={barWidth}
+        height={svgHeight}
+        style={[StyleSheet.absoluteFill, { top: -topOffset }]}
+        pointerEvents="none"
+      >
         <Path
           d={barPath}
-          fill="#FFFFFF"
-          stroke="#E5E8F0"
-          strokeWidth={1}
+          fill={isLiquidGlass ? 'rgba(255,255,255,0.92)' : '#FFFFFF'}
+          stroke={isLiquidGlass ? '#FFFFFF' : '#E5E8F0'}
+          strokeWidth={isLiquidGlass ? 1.5 : 1}
         />
       </Svg>
 
-      {/* Floating Rounded Hexagon + Action Button with Clear Air-Gap */}
-      <View style={styles.centerButtonWrapper}>
+      {/* Floating / Inline Rounded Hexagon + Action Button */}
+      <View style={[styles.centerButtonWrapper, { top: fabTopOffset }]}>
         <TouchableOpacity
           onPress={onOpenAddHabit}
           activeOpacity={0.85}
@@ -137,10 +193,12 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
       <View
         style={[
           styles.tabsRow,
-          {
-            height: 64 + (bottomInset > 0 ? bottomInset * 0.4 : 0),
-            paddingBottom: bottomInset > 0 ? bottomInset * 0.6 : 0,
-          },
+          isLiquidGlass
+            ? { height: 64, paddingBottom: 0 }
+            : {
+                height: 64 + (bottomInset > 0 ? bottomInset * 0.4 : 0),
+                paddingBottom: bottomInset > 0 ? bottomInset * 0.6 : 0,
+              },
         ]}
       >
         {state.routes.map((route, index: number) => {
@@ -210,6 +268,13 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: -3 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
+  },
+  liquidContainer: {
+    left: 14,
+    right: 14,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.09,
+    shadowRadius: 16,
   },
   centerButtonWrapper: {
     position: 'absolute',

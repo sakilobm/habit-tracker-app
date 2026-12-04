@@ -4,8 +4,7 @@ import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HomeHeaderWithCalendar } from '../../components/home/HomeHeaderWithCalendar';
-import { DottedFanArc } from '../../components/home/DottedFanArc';
-import { WeekAndStreakCards } from '../../components/home/WeekAndStreakCards';
+import { HomeStatsShowcase } from '../../components/home/HomeStatsShowcase';
 import { HomeHabitCarousel } from '../../components/home/HomeHabitCarousel';
 import { HabitActionSheet } from '../../components/home/HabitActionSheet';
 import { useHomeHabits } from '../../features/habits/hooks/useHomeHabits';
@@ -62,15 +61,16 @@ export default function HomeScreen() {
         alwaysBounceVertical
         bounces
       >
-        <View style={styles.analyticsSheet}>
-          <View style={[styles.topSpacer, { height: topSpacerHeight }]} />
-          <DottedFanArc
-            percentage={completionPercentage}
-            weekPercentage={weekAverage}
-            streakPercentage={streakPercentage}
-          />
-          <WeekAndStreakCards weekAverage={weekAverage} streakDays={streakDays} streakTarget={streakTarget} />
-        </View>
+        <HomeStatsShowcase
+          topSpacerHeight={topSpacerHeight}
+          completionPercentage={completionPercentage}
+          doneCount={habits.filter((h) => h.isCompleted).length}
+          totalCount={habits.length}
+          weekAverage={weekAverage}
+          streakDays={streakDays}
+          streakTarget={streakTarget}
+          streakPercentage={streakPercentage}
+        />
 
         <HomeHabitCarousel
           habits={habits}

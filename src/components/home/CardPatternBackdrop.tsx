@@ -13,23 +13,23 @@ interface CardPatternBackdropProps {
   compact?: boolean;
 }
 
-const DIAGONAL_PATH = Array.from({ length: 28 }, (_, i) => {
-  const x = i * 18 - 120;
-  return `M ${x} 240 L ${x + 220} -20`;
+const DIAGONAL_PATH = Array.from({ length: 82 }, (_, i) => {
+  const x = i * 7 - 200;
+  return `M ${x} 195 L ${x + 195} -10`;
 }).join(' ');
 
 const GRID_PATH =
-  Array.from({ length: 18 }, (_, i) => `M ${i * 22} 0 V 180`).join(' ') +
+  Array.from({ length: 28 }, (_, i) => `M ${i * 13} 0 V 180`).join(' ') +
   ' ' +
-  Array.from({ length: 10 }, (_, i) => `M 0 ${i * 22} H 360`).join(' ');
+  Array.from({ length: 15 }, (_, i) => `M 0 ${i * 13} H 360`).join(' ');
 
-// Single batched SVG path for all 144 micro-dots (1 draw call vs 144 native Circle views)
-const DOTS_PATH = Array.from({ length: 9 })
+// Single batched SVG path for finely spaced micro-dots (1 draw call)
+const DOTS_PATH = Array.from({ length: 16 })
   .flatMap((_, r) =>
-    Array.from({ length: 16 }).map((__, c) => {
-      const cx = 11 + c * 22;
-      const cy = 11 + r * 20;
-      return `M${cx - 1.35},${cy}a1.35,1.35 0 1,0 2.7,0a1.35,1.35 0 1,0 -2.7,0`;
+    Array.from({ length: 30 }).map((__, c) => {
+      const cx = 6 + c * 12;
+      const cy = 6 + r * 11;
+      return `M${cx - 1.05},${cy}a1.05,1.05 0 1,0 2.1,0a1.05,1.05 0 1,0 -2.1,0`;
     })
   )
   .join('');
@@ -46,7 +46,7 @@ export const CardPatternBackdrop: React.FC<CardPatternBackdropProps> = React.mem
   const pattern = useSettingsStore((s) => s.backgroundPattern);
   const accent = ACCENT_PALETTES[useSettingsStore((s) => s.accentColor)];
 
-  const strokeColor = isCompleted ? 'rgba(110, 120, 250, 0.055)' : 'rgba(130, 140, 220, 0.04)';
+  const strokeColor = isCompleted ? 'rgba(110, 120, 250, 0.068)' : 'rgba(130, 140, 220, 0.055)';
 
   return (
     <View style={styles.container} pointerEvents="none">
@@ -58,23 +58,13 @@ export const CardPatternBackdrop: React.FC<CardPatternBackdropProps> = React.mem
         style={styles.svgFill}
       >
         {pattern === 'lines' && (
-          <Path d={DIAGONAL_PATH} stroke={strokeColor} strokeWidth="1" fill="none" />
+          <Path d={DIAGONAL_PATH} stroke={strokeColor} strokeWidth="0.9" fill="none" />
         )}
         {pattern === 'grid' && (
           <Path d={GRID_PATH} stroke={strokeColor} strokeWidth="1" fill="none" />
         )}
         {pattern === 'dots' && <Path d={DOTS_PATH} fill={strokeColor} />}
       </Svg>
-
-      <View
-        style={[
-          styles.cornerGlow,
-          compact && styles.cornerGlowCompact,
-          {
-            backgroundColor: isCompleted ? `${accent.primary}16` : `${accent.primary}0A`,
-          },
-        ]}
-      />
     </View>
   );
 });

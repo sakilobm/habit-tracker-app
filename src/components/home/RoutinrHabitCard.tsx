@@ -4,7 +4,7 @@ import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanim
 import { Ionicons } from '@expo/vector-icons';
 import { HabitWithStatus } from '../../types/habit';
 import { BeautifulHabitIcon } from './BeautifulHabitIcon';
-import { CardPatternBackdrop } from './CardPatternBackdrop';
+import { getCardPresetAppearance, HabitCardSurfaceDecor } from './HabitCardSurface';
 import {
   ACCENT_PALETTES,
   CORNER_RADIUS_VALUES,
@@ -29,8 +29,10 @@ export const RoutinrHabitCard: React.FC<RoutinrHabitCardProps> = React.memo(({
 }) => {
   const showDescriptions = useSettingsStore((s) => s.showDescriptions);
   const cornerRadiusLevel = useSettingsStore((s) => s.cornerRadiusLevel);
+  const cardStyle = useSettingsStore((s) => s.cardStyle);
   const accent = ACCENT_PALETTES[useSettingsStore((s) => s.accentColor)];
   const cardRadius = CORNER_RADIUS_VALUES[cornerRadiusLevel] ?? 22;
+  const presetSurface = getCardPresetAppearance(cardStyle, accent);
 
   const completionPercentage = habit.isCompleted
     ? 100
@@ -52,19 +54,28 @@ export const RoutinrHabitCard: React.FC<RoutinrHabitCardProps> = React.memo(({
     <TouchableOpacity
       style={[
         styles.card,
+        presetSurface.container,
+        presetSurface.isCompact && styles.cardCompact,
         { borderRadius: cardRadius },
         habit.isCompleted && styles.cardCompleted,
       ]}
       onPress={() => onPress(habit)}
       activeOpacity={0.88}
     >
-      <CardPatternBackdrop isCompleted={habit.isCompleted} />
+      <HabitCardSurfaceDecor
+        cardStyle={cardStyle}
+        accent={accent}
+        isCompleted={habit.isCompleted}
+        uid={habit.id}
+      />
 
       {/* Left Column: Beautiful Squircle Vector Icon */}
       <BeautifulHabitIcon
         icon={habit.icon}
         title={habit.title}
-        size={48}
+        size={presetSurface.isCompact ? 42 : 48}
+        filled={presetSurface.useFilledIcon}
+        halo={presetSurface.iconHalo}
       />
 
       {/* Middle Column: Title, Optional Description & Subtitle Chips spanning cleanly up to checkButton */}
@@ -83,29 +94,52 @@ export const RoutinrHabitCard: React.FC<RoutinrHabitCardProps> = React.memo(({
           </Animated.Text>
         )}
 
-        <View style={styles.metaRow}>
-          {/* Streak Tag */}
-          <View style={styles.metaChip}>
-            <Ionicons name="flash-outline" size={13} color="#64748B" />
-            <Text style={styles.metaText} numberOfLines={1}>{streakText}</Text>
+        {presetSurface.metaMode === 'full' && (
+          <View style={styles.metaRow}>
+            <View style={styles.metaChip}>
+              <Ionicons name="flash-outline" size={13} color="#64748B" />
+              <Text style={styles.metaText} numberOfLines={1}>{streakText}</Text>
+            </View>
+
+            <View style={styles.dividerLine} />
+
+            <View style={styles.metaChip}>
+              <Ionicons name="disc-outline" size={13} color="#64748B" />
+              <Text style={styles.metaText} numberOfLines={1}>{completionPercentage}%</Text>
+            </View>
+
+            <View style={styles.dividerLine} />
+
+            <View style={styles.metaChip}>
+              <Ionicons name="repeat-outline" size={13} color="#64748B" />
+              <Text style={styles.metaText} numberOfLines={1}>{frequencyText}</Text>
+            </View>
           </View>
+        )}
 
-          <View style={styles.dividerLine} />
-
-          {/* Completion Target Tag */}
-          <View style={styles.metaChip}>
-            <Ionicons name="disc-outline" size={13} color="#64748B" />
-            <Text style={styles.metaText} numberOfLines={1}>{completionPercentage}%</Text>
+        {presetSurface.metaMode === 'chips' && (
+          <View style={styles.chipsRow}>
+            <View style={styles.pillChip}>
+              <Ionicons name="flash-outline" size={11.5} color="#475569" />
+              <Text style={styles.pillChipText} numberOfLines={1}>{streakText}</Text>
+            </View>
+            <View style={styles.pillChip}>
+              <Ionicons name="disc-outline" size={11.5} color="#475569" />
+              <Text style={styles.pillChipText} numberOfLines={1}>{completionPercentage}%</Text>
+            </View>
+            <View style={styles.pillChip}>
+              <Ionicons name="repeat-outline" size={11.5} color="#475569" />
+              <Text style={styles.pillChipText} numberOfLines={1}>{frequencyText}</Text>
+            </View>
           </View>
+        )}
 
-          <View style={styles.dividerLine} />
-
-          {/* Repeat Tag */}
-          <View style={styles.metaChip}>
+        {presetSurface.metaMode === 'schedule_only' && (
+          <View style={[styles.metaChip, { marginTop: 4 }]}>
             <Ionicons name="repeat-outline" size={13} color="#64748B" />
             <Text style={styles.metaText} numberOfLines={1}>{frequencyText}</Text>
           </View>
-        </View>
+        )}
       </Animated.View>
 
       {/* Right Column: Circular Checkmark Toggle Button */}
@@ -150,6 +184,15 @@ const styles = StyleSheet.create({
     borderColor: '#DCE1FC',
     borderBottomColor: '#CFD6FA',
   },
+  cardCompact: {
+    paddingVertical: 11,
+  },
+  haloWrap: {
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    elevation: 4,
+  },
   textContainer: {
     flex: 1,
     marginLeft: 14,
@@ -189,6 +232,29 @@ const styles = StyleSheet.create({
     width: 1,
     height: 11,
     backgroundColor: '#E2E8F0',
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 5,
+    marginTop: 5,
+  },
+  pillChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3.5,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 11,
+    backgroundColor: '#F4F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  pillChipText: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    color: '#475569',
   },
   checkButton: {
     width: 38,

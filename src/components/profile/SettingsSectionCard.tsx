@@ -20,7 +20,7 @@ interface SettingsSectionCardProps {
 }
 
 const SQUIRCLE_STRIPE_PATH =
-  'M -4 14 L 14 -4 M -4 26 L 26 -4 M -4 38 L 38 -4 M 4 42 L 42 4 M 16 42 L 42 16';
+  'M -4 8 L 8 -4 M -4 14 L 14 -4 M -4 20 L 20 -4 M -4 26 L 26 -4 M -4 32 L 32 -4 M -4 38 L 38 -4 M 0 42 L 42 0 M 6 42 L 42 6 M 12 42 L 42 12 M 18 42 L 42 18 M 24 42 L 42 24 M 30 42 L 42 30';
 
 /**
  * Grouped Settings Section Card

@@ -32,6 +32,8 @@ export default function RootLayout() {
         <Stack.Screen name="settings/preferences" options={{ headerShown: false }} />
         <Stack.Screen name="settings/colors" options={{ headerShown: false }} />
         <Stack.Screen name="settings/style" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/calendar-hours" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/stats-card" options={{ headerShown: false }} />
       </Stack>
     </View>
   );

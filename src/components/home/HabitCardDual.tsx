@@ -3,8 +3,13 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { HabitWithStatus } from '../../types/habit';
 import { BeautifulHabitIcon } from './BeautifulHabitIcon';
-import { CardPatternBackdrop } from './CardPatternBackdrop';
+import { getCardPresetAppearance, HabitCardSurfaceDecor } from './HabitCardSurface';
 import { format, addDays } from 'date-fns';
+import {
+  ACCENT_PALETTES,
+  CORNER_RADIUS_VALUES,
+  useSettingsStore,
+} from '../../features/settings/stores/settingsStore';
 
 interface HabitCardDualProps {
   habit: HabitWithStatus;
@@ -50,6 +55,12 @@ function getRollingWeekWindow(): DayWindowEntry[] {
  * and a fast 7-day mini calendar row with distinct past/today/completed pill states.
  */
 export const HabitCardDual: React.FC<HabitCardDualProps> = React.memo(({ habit, onPress, onToggle }) => {
+  const cardStyle = useSettingsStore((s) => s.cardStyle);
+  const cornerRadiusLevel = useSettingsStore((s) => s.cornerRadiusLevel);
+  const accent = ACCENT_PALETTES[useSettingsStore((s) => s.accentColor)];
+  const cardRadius = CORNER_RADIUS_VALUES[cornerRadiusLevel] ?? 24;
+  const presetSurface = getCardPresetAppearance(cardStyle, accent);
+
   const completionPercentage = habit.isCompleted
     ? 100
     : Math.round((habit.currentValue / Math.max(habit.targetCount, 1)) * 100);
@@ -61,18 +72,30 @@ export const HabitCardDual: React.FC<HabitCardDualProps> = React.memo(({ habit, 
 
   return (
     <TouchableOpacity
-      style={[styles.card, habit.isCompleted && styles.cardCompleted]}
+      style={[
+        styles.card,
+        presetSurface.container,
+        { borderRadius: cardRadius },
+        habit.isCompleted && styles.cardCompleted,
+      ]}
       onPress={() => onPress(habit)}
       activeOpacity={0.88}
     >
-      <CardPatternBackdrop isCompleted={habit.isCompleted} />
+      <HabitCardSurfaceDecor
+        cardStyle={cardStyle}
+        accent={accent}
+        isCompleted={habit.isCompleted}
+        uid={`dual_${habit.id}`}
+      />
 
       {/* Top Header Row: Icon, Title & Subtitle Chips */}
       <View style={styles.topRow}>
         <BeautifulHabitIcon
           icon={habit.icon}
           title={habit.title}
-          size={46}
+          size={presetSurface.isCompact ? 42 : 46}
+          filled={presetSurface.useFilledIcon}
+          halo={presetSurface.iconHalo}
         />
 
         <View style={styles.textContainer}>
@@ -114,8 +137,8 @@ export const HabitCardDual: React.FC<HabitCardDualProps> = React.memo(({ habit, 
                 style={[
                   styles.dayPill,
                   d.isPast && styles.dayPillPast,
-                  d.isToday && !isCompletedDay && styles.dayPillToday,
-                  isCompletedDay && styles.dayPillCompleted,
+                  d.isToday && !isCompletedDay && [styles.dayPillToday, { borderColor: accent.primary, backgroundColor: accent.tint }],
+                  isCompletedDay && [styles.dayPillCompleted, { backgroundColor: accent.primary, shadowColor: accent.primary }],
                 ]}
                 onPress={() => {
                   if (d.isToday) {

@@ -28,20 +28,20 @@ interface BackgroundPatternCardProps {
   onSelectPattern: (pattern: BackgroundPatternType) => void;
 }
 
-const PREVIEW_LINES = Array.from({ length: 18 }, (_, i) => {
-  const x = i * 10 - 60;
-  return `M ${x} 100 L ${x + 100} -10`;
+const PREVIEW_LINES = Array.from({ length: 46 }, (_, i) => {
+  const x = i * 5 - 110;
+  return `M ${x} 105 L ${x + 110} -5`;
 }).join(' ');
 
 const PREVIEW_GRID =
-  Array.from({ length: 8 }, (_, i) => `M ${i * 14} 0 V 100 M 0 ${i * 14} H 100`).join(' ');
+  Array.from({ length: 12 }, (_, i) => `M ${i * 9} 0 V 100 M 0 ${i * 9} H 100`).join(' ');
 
-const PREVIEW_DOTS_PATH = Array.from({ length: 8 })
+const PREVIEW_DOTS_PATH = Array.from({ length: 11 })
   .flatMap((_, r) =>
-    Array.from({ length: 8 }).map((__, c) => {
-      const cx = 8 + c * 12;
-      const cy = 8 + r * 12;
-      return `M${cx - 1.4},${cy}a1.4,1.4 0 1,0 2.8,0a1.4,1.4 0 1,0 -2.8,0`;
+    Array.from({ length: 11 }).map((__, c) => {
+      const cx = 5 + c * 9;
+      const cy = 5 + r * 9;
+      return `M${cx - 1},${cy}a1,1 0 1,0 2,0a1,1 0 1,0 -2,0`;
     })
   )
   .join('');
