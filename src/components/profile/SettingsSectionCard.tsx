@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Switch } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Switch } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path, Rect } from 'react-native-svg';
 
@@ -89,14 +89,13 @@ export const SettingsSectionCard: React.FC<SettingsSectionCardProps> = React.mem
           }
 
           return (
-            <TouchableOpacity
+            <Pressable
               key={item.id}
-              style={[styles.row, isLast && styles.rowLast]}
+              style={({ pressed }) => [styles.row, isLast && styles.rowLast, pressed && { opacity: 0.7 }]}
               onPress={item.onPress}
-              activeOpacity={0.7}
             >
               {rowContent}
-            </TouchableOpacity>
+            </Pressable>
           );
         })}
       </View>
@@ -113,7 +112,7 @@ interface SignOutCardProps {
  */
 export const SignOutCard: React.FC<SignOutCardProps> = React.memo(({ onPress }) => (
   <View style={styles.signOutWrapper}>
-    <TouchableOpacity style={styles.signOutCard} onPress={onPress} activeOpacity={0.78}>
+    <Pressable style={({ pressed }) => [styles.signOutCard, pressed && { opacity: 0.78 }]} onPress={onPress}>
       <View style={styles.leftRow}>
         <View style={styles.signOutIconBox}>
           <Ionicons name="log-out-outline" size={20} color="#FFFFFF" />
@@ -124,7 +123,7 @@ export const SignOutCard: React.FC<SignOutCardProps> = React.memo(({ onPress }) 
         </View>
       </View>
       <Ionicons name="chevron-forward" size={17} color="#64748B" />
-    </TouchableOpacity>
+    </Pressable>
   </View>
 ));
 

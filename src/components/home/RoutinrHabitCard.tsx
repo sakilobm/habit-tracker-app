@@ -1,9 +1,15 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { HabitWithStatus } from '../../types/habit';
 import { BeautifulHabitIcon } from './BeautifulHabitIcon';
 import { CardPatternBackdrop } from './CardPatternBackdrop';
+import {
+  ACCENT_PALETTES,
+  CORNER_RADIUS_VALUES,
+  useSettingsStore,
+} from '../../features/settings/stores/settingsStore';
 
 interface RoutinrHabitCardProps {
   habit: HabitWithStatus;
@@ -21,6 +27,11 @@ export const RoutinrHabitCard: React.FC<RoutinrHabitCardProps> = React.memo(({
   onPress,
   onToggle,
 }) => {
+  const showDescriptions = useSettingsStore((s) => s.showDescriptions);
+  const cornerRadiusLevel = useSettingsStore((s) => s.cornerRadiusLevel);
+  const accent = ACCENT_PALETTES[useSettingsStore((s) => s.accentColor)];
+  const cardRadius = CORNER_RADIUS_VALUES[cornerRadiusLevel] ?? 22;
+
   const completionPercentage = habit.isCompleted
     ? 100
     : Math.round((habit.currentValue / Math.max(habit.targetCount, 1)) * 100);
@@ -39,7 +50,11 @@ export const RoutinrHabitCard: React.FC<RoutinrHabitCardProps> = React.memo(({
 
   return (
     <TouchableOpacity
-      style={[styles.card, habit.isCompleted && styles.cardCompleted]}
+      style={[
+        styles.card,
+        { borderRadius: cardRadius },
+        habit.isCompleted && styles.cardCompleted,
+      ]}
       onPress={() => onPress(habit)}
       activeOpacity={0.88}
     >
@@ -52,11 +67,21 @@ export const RoutinrHabitCard: React.FC<RoutinrHabitCardProps> = React.memo(({
         size={48}
       />
 
-      {/* Middle Column: Title & Subtitle Chips spanning cleanly up to checkButton */}
-      <View style={styles.textContainer}>
+      {/* Middle Column: Title, Optional Description & Subtitle Chips spanning cleanly up to checkButton */}
+      <Animated.View style={styles.textContainer} layout={LinearTransition.springify().damping(22).stiffness(280)}>
         <Text style={styles.title} numberOfLines={1}>
           {habit.title}
         </Text>
+        {showDescriptions && Boolean(habit.description) && (
+          <Animated.Text
+            entering={FadeIn.duration(150)}
+            exiting={FadeOut.duration(110)}
+            style={styles.descText}
+            numberOfLines={1}
+          >
+            {habit.description}
+          </Animated.Text>
+        )}
 
         <View style={styles.metaRow}>
           {/* Streak Tag */}
@@ -81,13 +106,13 @@ export const RoutinrHabitCard: React.FC<RoutinrHabitCardProps> = React.memo(({
             <Text style={styles.metaText} numberOfLines={1}>{frequencyText}</Text>
           </View>
         </View>
-      </View>
+      </Animated.View>
 
       {/* Right Column: Circular Checkmark Toggle Button */}
       <TouchableOpacity
         style={[
           styles.checkButton,
-          habit.isCompleted && styles.checkButtonCompleted,
+          habit.isCompleted && [styles.checkButtonCompleted, { backgroundColor: accent.primary }],
         ]}
         onPress={() => onToggle(habit.id)}
         activeOpacity={0.7}
@@ -136,6 +161,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.2,
+  },
+  descText: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 2,
   },
   metaRow: {
     flexDirection: 'row',

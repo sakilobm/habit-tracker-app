@@ -1,8 +1,9 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { Share } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useHabitStore } from '../../habits/stores/habitStore';
+import { useSettingsStore } from '../../settings/stores/settingsStore';
 import { habitRepository } from '../../../services/db/habitRepository';
 
 export type ProfileSheetType =
@@ -45,76 +46,133 @@ export interface ProfileSettingsState {
 
 /**
  * Headless Hook: Profile & Settings Management
- * Encapsulates user profile state, settings toggles, habit management summaries,
- * data export payload generation, navigation shortcuts, and device haptics.
+ * Uses fine-grained Zustand selectors so unrelated preference changes never trigger
+ * background re-renders while navigating Settings pages.
  */
 export function useProfileSettings() {
   const router = useRouter();
-  const { habits } = useHabitStore();
+  const habits = useHabitStore((s) => s.habits);
 
-  const [settings, setSettings] = useState<ProfileSettingsState>({
-    name: 'Sakil obm',
-    email: 'b.sakilobm@gmail.com',
-    cloudSyncEnabled: true,
-    lastSyncedLabel: 'Synced with cloud 7 days ago',
-    hapticsEnabled: true,
-    weekStartsOnMonday: true,
-    morningReminderEnabled: true,
-    eveningReminderEnabled: false,
-    appLockEnabled: false,
-    language: 'English (US)',
-  });
+  const fullName = useSettingsStore((s) => s.fullName);
+  const email = useSettingsStore((s) => s.email);
+  const cloudSyncEnabled = useSettingsStore((s) => s.cloudSyncEnabled);
+  const lastSyncedLabel = useSettingsStore((s) => s.lastSyncedLabel);
+  const hapticsEnabled = useSettingsStore((s) => s.hapticsEnabled);
+  const firstDayOfWeek = useSettingsStore((s) => s.firstDayOfWeek);
+  const morningReminderEnabled = useSettingsStore((s) => s.morningReminderEnabled);
+  const eveningReminderEnabled = useSettingsStore((s) => s.eveningReminderEnabled);
+  const appLockEnabled = useSettingsStore((s) => s.appLockEnabled);
+  const language = useSettingsStore((s) => s.language);
+  const hydrateSettings = useSettingsStore((s) => s.hydrateSettings);
 
   const [activeSheet, setActiveSheet] = useState<ProfileSheetType>(null);
 
-  const openSheet = useCallback((sheet: ProfileSheetType) => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setActiveSheet(sheet);
-  }, []);
+  useEffect(() => {
+    void hydrateSettings();
+  }, [hydrateSettings]);
+
+  const settings = useMemo<ProfileSettingsState>(
+    () => ({
+      name: fullName,
+      email,
+      cloudSyncEnabled,
+      lastSyncedLabel,
+      hapticsEnabled,
+      weekStartsOnMonday: firstDayOfWeek === 'monday',
+      morningReminderEnabled,
+      eveningReminderEnabled,
+      appLockEnabled,
+      language,
+    }),
+    [
+      fullName,
+      email,
+      cloudSyncEnabled,
+      lastSyncedLabel,
+      hapticsEnabled,
+      firstDayOfWeek,
+      morningReminderEnabled,
+      eveningReminderEnabled,
+      appLockEnabled,
+      language,
+    ]
+  );
+
+  const openSheet = useCallback(
+    (sheet: ProfileSheetType) => {
+      if (hapticsEnabled) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setActiveSheet(sheet);
+    },
+    [hapticsEnabled]
+  );
 
   const closeSheet = useCallback(() => {
     setActiveSheet(null);
   }, []);
 
-  const handleOpenReports = useCallback(() => {
-    void Haptics.selectionAsync();
-    router.push('/stats');
-  }, [router]);
+  const handleOpenEditProfile = useCallback(() => {
+    router.push('/settings/edit-profile');
+    if (hapticsEnabled) void Haptics.selectionAsync();
+  }, [hapticsEnabled, router]);
 
-  const handleToggleCloudSync = useCallback((nextVal: boolean) => {
-    void Haptics.selectionAsync();
-    setSettings((prev) => ({
-      ...prev,
-      cloudSyncEnabled: nextVal,
-      lastSyncedLabel: nextVal ? 'Synced with cloud just now' : 'Cloud sync paused',
-    }));
-  }, []);
+  const handleOpenPreferences = useCallback(() => {
+    router.push('/settings/preferences');
+    if (hapticsEnabled) void Haptics.selectionAsync();
+  }, [hapticsEnabled, router]);
+
+  const handleOpenReports = useCallback(() => {
+    router.push('/stats');
+    if (hapticsEnabled) void Haptics.selectionAsync();
+  }, [hapticsEnabled, router]);
+
+  const handleToggleCloudSync = useCallback(
+    (nextVal: boolean) => {
+      if (hapticsEnabled) void Haptics.selectionAsync();
+      const { updateSetting } = useSettingsStore.getState();
+      updateSetting('cloudSyncEnabled', nextVal);
+      updateSetting(
+        'lastSyncedLabel',
+        nextVal ? 'Synced with cloud just now' : 'Cloud sync paused'
+      );
+    },
+    [hapticsEnabled]
+  );
 
   const handleUpdateSetting = useCallback(
     <K extends keyof ProfileSettingsState>(key: K, value: ProfileSettingsState[K]) => {
-      void Haptics.selectionAsync();
-      setSettings((prev) => ({ ...prev, [key]: value }));
+      if (hapticsEnabled) void Haptics.selectionAsync();
+      const { updateSetting } = useSettingsStore.getState();
+      if (key === 'weekStartsOnMonday') {
+        updateSetting('firstDayOfWeek', value ? 'monday' : 'sunday');
+      } else if (key === 'name') {
+        updateSetting('fullName', String(value));
+      } else {
+        updateSetting(key as any, value as any);
+      }
     },
-    []
+    [hapticsEnabled]
   );
 
-  const handleSaveProfile = useCallback((name: string, email: string) => {
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setSettings((prev) => ({
-      ...prev,
-      name: name.trim() || prev.name,
-      email: email.trim() || prev.email,
-    }));
-    setActiveSheet(null);
-  }, []);
+  const handleSaveProfile = useCallback(
+    (name: string) => {
+      if (hapticsEnabled) {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      const { updateSetting, fullName: currentName } = useSettingsStore.getState();
+      updateSetting('fullName', name.trim() || currentName);
+      setActiveSheet(null);
+    },
+    [hapticsEnabled]
+  );
 
   const handleShareExport = useCallback(async () => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (hapticsEnabled) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const { fullName: userName, email: userEmail } = useSettingsStore.getState();
     const allHabits = habitRepository.getAllHabits();
     const payload = JSON.stringify(
       {
         exportedAt: new Date().toISOString(),
-        user: { name: settings.name, email: settings.email },
+        user: { name: userName, email: userEmail },
         habitsCount: allHabits.length,
         habits: allHabits,
       },
@@ -129,7 +187,7 @@ export function useProfileSettings() {
     } catch {
       // Share cancelled
     }
-  }, [settings.name, settings.email]);
+  }, [hapticsEnabled]);
 
   const categoryBreakdown = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -147,6 +205,8 @@ export function useProfileSettings() {
     activeSheet,
     openSheet,
     closeSheet,
+    handleOpenEditProfile,
+    handleOpenPreferences,
     handleOpenReports,
     handleToggleCloudSync,
     handleUpdateSetting,

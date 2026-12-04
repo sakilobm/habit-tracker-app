@@ -26,6 +26,11 @@ habit-tracker/
 ├── src/
 │   ├── app/                          # Declarative View Shells (< 150 lines per screen)
 │   │   ├── _layout.tsx               # Root Navigation Stack & Theme Boundary
+│   │   ├── settings/                 # Nested Full-Screen Settings Stack (< 150 lines each)
+│   │   │   ├── edit-profile.tsx      # Full Profile Editor (Name, Birthday, Gender, Location)
+│   │   │   ├── preferences.tsx       # Appearance, Home, Nav Bar & Days/Streaks Controls
+│   │   │   ├── colors.tsx            # Color Mode Wireframes & Accent Swatch Picker
+│   │   │   └── style.tsx             # Card Background Pattern & Live Corner Radius Slider
 │   │   └── (tabs)/
 │   │       ├── _layout.tsx           # Custom Notched Tab Bar & Modal Integration
 │   │       ├── index.tsx             # Home Screen Shell (Routinr 3-way layout switch)
@@ -59,6 +64,12 @@ habit-tracker/
 │   │       ├── UpgradeProCard.tsx    # Grid-textured Pro benefits banner with gold crown
 │   │       ├── SettingsSectionCard.tsx # Categorized settings rows, toggles & Sign Out card
 │   │       └── ProfileActionModals.tsx # Interactive profile, preferences, reminder & export sheets
+│   │   └── settings/
+│   │       ├── SettingsHeader.tsx    # Crisp sub-screen navigation header (< Title)
+│   │       ├── SettingsControlCard.tsx # Reusable grouped preference & form rows
+│   │       ├── EditProfilePickers.tsx  # Interactive Name, Birthday, Gender & Location sheets
+│   │       ├── ColorsPreviewWidgets.tsx# Light/Dark/System wireframes & 6 accent swatches
+│   │       └── StylePreviewWidgets.tsx # Pattern tiles & interactive 7-notch Corner Radius slider
 │   ├── features/                     # Domain Feature Logic, Headless Hooks & Stores
 │   │   ├── habits/
 │   │   │   ├── hooks/
@@ -69,6 +80,12 @@ habit-tracker/
 │   │   ├── profile/
 │   │   │   └── hooks/
 │   │   │       └── useProfileSettings.ts # Profile state, toggles, export & modal routing
+│   │   ├── settings/
+│   │   │   ├── hooks/
+│   │   │   │   ├── useEditProfile.ts     # Draft profile state & SQLite save handlers
+│   │   │   │   └── usePreferencesScreen.ts# Theme/Preference pill cyclers & haptics
+│   │   │   └── stores/
+│   │   │       └── settingsStore.ts      # Persistent global theme & app settings Zustand store
 │   │   └── stats/
 │   │       └── hooks/
 │   │           └── useHabitStats.ts      # Analytics calculations & note persistence
@@ -76,6 +93,7 @@ habit-tracker/
 │   │   └── db/                       # Local SQLite Data Vault
 │   │       ├── database.ts           # SQLite connection & table creation
 │   │       ├── habitRepository.ts    # Habit & log CRUD operations
+│   │       ├── settingsRepository.ts # Synchronous SQLite app_settings key-value store
 │   │       └── seedData.ts           # Pre-seeded habits matching screenshots
 │   └── types/
 │       └── habit.ts                  # Habit, Log, and Statistics TypeScript models

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'r
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path, Line } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ACCENT_PALETTES, useSettingsStore } from '../../features/settings/stores/settingsStore';
 
 interface CustomTabBarProps {
   state: {
@@ -35,27 +36,46 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
 
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const accent = ACCENT_PALETTES[useSettingsStore((s) => s.accentColor)];
+  const navBarCurve = useSettingsStore((s) => s.navBarCurve);
+  const navBarCorners = useSettingsStore((s) => s.navBarCorners);
   const bottomInset = Math.max(insets.bottom, 0);
   const totalBarHeight = 68 + bottomInset;
   const centerIndex = 2; // Split 2 tabs on left, 2 tabs on right
   const cx = width / 2;
   const svgHeight = totalBarHeight + 10;
+  const cornerR = navBarCorners === 'rounded' ? 16 : 0;
+
+  const barPath =
+    navBarCurve === 'dip'
+      ? `
+          M 0 ${cornerR}
+          Q 0 0, ${cornerR} 0
+          L ${cx - 52} 0
+          C ${cx - 38} 0, ${cx - 36} 36, ${cx} 36
+          C ${cx + 36} 36, ${cx + 38} 0, ${cx + 52} 0
+          L ${width - cornerR} 0
+          Q ${width} 0, ${width} ${cornerR}
+          L ${width} ${svgHeight}
+          L 0 ${svgHeight}
+          Z
+        `
+      : `
+          M 0 ${cornerR}
+          Q 0 0, ${cornerR} 0
+          L ${width - cornerR} 0
+          Q ${width} 0, ${width} ${cornerR}
+          L ${width} ${svgHeight}
+          L 0 ${svgHeight}
+          Z
+        `;
 
   return (
     <View style={[styles.container, { height: totalBarHeight }]} pointerEvents="box-none">
-      {/* SVG Notched Background with Deep Smooth Scoop for Air-Gap */}
+      {/* SVG Notched Background honoring Preferences -> Nav bar (Curve & Corners) */}
       <Svg width={width} height={svgHeight} style={StyleSheet.absoluteFill} pointerEvents="none">
         <Path
-          d={`
-            M 0 0
-            L ${cx - 52} 0
-            C ${cx - 38} 0, ${cx - 36} 36, ${cx} 36
-            C ${cx + 36} 36, ${cx + 38} 0, ${cx + 52} 0
-            L ${width} 0
-            L ${width} ${svgHeight}
-            L 0 ${svgHeight}
-            Z
-          `}
+          d={barPath}
           fill="#FFFFFF"
           stroke="#E5E8F0"
           strokeWidth={1}
@@ -88,7 +108,7 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
                 Q 13 2 19 2
                 Z
               "
-              fill="#7C83FD"
+              fill={accent.primary}
             />
             {/* White Crisp Plus (+) Symbol */}
             <Line
@@ -158,14 +178,14 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
                 style={styles.tabItem}
                 activeOpacity={0.7}
               >
-                <View style={[styles.iconWrapper, isFocused && styles.iconWrapperActive]}>
+                <View style={[styles.iconWrapper, isFocused && [styles.iconWrapperActive, { backgroundColor: accent.tint }]]}>
                   <Ionicons
                     name={(isFocused ? info.active : info.outline) as any}
                     size={22}
-                    color={isFocused ? '#4F46E5' : '#94A3B8'}
+                    color={isFocused ? accent.deep : '#94A3B8'}
                   />
                 </View>
-                <Text style={[styles.tabLabel, isFocused && styles.tabLabelActive]}>
+                <Text style={[styles.tabLabel, isFocused && [styles.tabLabelActive, { color: accent.deep }]]}>
                   {info.label}
                 </Text>
               </TouchableOpacity>

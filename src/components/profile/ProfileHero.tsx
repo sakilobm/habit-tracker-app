@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'r
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, Pattern, Line, Rect, RadialGradient, Stop, Mask } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ACCENT_PALETTES, useSettingsStore } from '../../features/settings/stores/settingsStore';
 
 interface ProfileHeroProps {
   name: string;
@@ -18,13 +19,14 @@ interface ProfileHeroProps {
 export const ProfileHero: React.FC<ProfileHeroProps> = React.memo(({ name, email, onEditPress }) => {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const accent = ACCENT_PALETTES[useSettingsStore((s) => s.accentColor)];
   const padTop = Math.max(insets.top, 24) + 36;
   const heroHeight = padTop + 196;
   const cx = width / 2;
   const cy = padTop + 52;
 
   return (
-    <View style={[styles.container, { paddingTop: padTop, minHeight: heroHeight }]}>
+    <View style={[styles.container, { paddingTop: padTop, minHeight: heroHeight, backgroundColor: accent.primary }]}>
       {/* Spotlight Grid Backdrop with Subtle Accent Tiles */}
       <Svg width={width} height={heroHeight + 10} style={styles.gridSvg} pointerEvents="none">
         <Defs>
@@ -59,11 +61,11 @@ export const ProfileHero: React.FC<ProfileHeroProps> = React.memo(({ name, email
       {/* Avatar Double-Halo Ring + Pencil Edit Badge */}
       <TouchableOpacity style={styles.avatarOuterHalo} onPress={onEditPress} activeOpacity={0.85}>
         <View style={styles.avatarInnerRing}>
-          <View style={styles.avatar}>
+          <View style={[styles.avatar, { backgroundColor: accent.deep }]}>
             <Ionicons name="person" size={32} color="#FFFFFF" />
           </View>
         </View>
-        <View style={styles.editBadge}>
+        <View style={[styles.editBadge, { backgroundColor: accent.primary }]}>
           <Ionicons name="pencil" size={12} color="#FFFFFF" />
         </View>
       </TouchableOpacity>

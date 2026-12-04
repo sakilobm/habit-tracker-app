@@ -8,6 +8,7 @@ import {
   TextInput,
   Switch,
 } from 'react-native';
+import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { ProfileSettingsState, ProfileSheetType } from '../../features/profile/hooks/useProfileSettings';
 import { HabitWithStatus } from '../../types/habit';
@@ -40,13 +41,26 @@ export const ProfileActionModals: React.FC<ProfileActionModalsProps> = React.mem
 }) => {
   const [draftName, setDraftName] = useState(settings.name);
   const [draftEmail, setDraftEmail] = useState(settings.email);
+  const sheetY = useSharedValue(64);
+  const sheetOpacity = useSharedValue(0);
 
   useEffect(() => {
+    if (activeSheet) {
+      sheetY.value = 64;
+      sheetOpacity.value = 0;
+      sheetY.value = withSpring(0, { damping: 24, stiffness: 300, mass: 0.75 });
+      sheetOpacity.value = withTiming(1, { duration: 170 });
+    }
     if (activeSheet === 'edit_profile') {
       setDraftName(settings.name);
       setDraftEmail(settings.email);
     }
-  }, [activeSheet, settings.name, settings.email]);
+  }, [activeSheet, settings.name, settings.email, sheetY, sheetOpacity]);
+
+  const sheetAnimStyle = useAnimatedStyle(() => ({
+    opacity: sheetOpacity.value,
+    transform: [{ translateY: sheetY.value }],
+  }));
 
   if (!activeSheet) return null;
 
@@ -259,10 +273,12 @@ export const ProfileActionModals: React.FC<ProfileActionModalsProps> = React.mem
   return (
     <Modal visible={Boolean(activeSheet)} transparent animationType="fade" onRequestClose={onClose}>
       <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={onClose}>
-        <TouchableOpacity style={styles.sheet} activeOpacity={1} onPress={() => {}}>
-          <View style={styles.handle} />
-          {renderContent()}
-        </TouchableOpacity>
+        <Animated.View style={[styles.sheet, sheetAnimStyle]}>
+          <TouchableOpacity activeOpacity={1} onPress={() => {}}>
+            <View style={styles.handle} />
+            {renderContent()}
+          </TouchableOpacity>
+        </Animated.View>
       </TouchableOpacity>
     </Modal>
   );

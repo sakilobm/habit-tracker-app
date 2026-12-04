@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, Pattern, Line, Rect, Path } from 'react-native-svg';
+import { ACCENT_PALETTES, useSettingsStore } from '../../features/settings/stores/settingsStore';
 
 interface UpgradeProCardProps {
   onUpgradePress?: () => void;
@@ -14,6 +15,7 @@ interface UpgradeProCardProps {
  */
 export const UpgradeProCard: React.FC<UpgradeProCardProps> = React.memo(({ onUpgradePress }) => {
   const { width } = useWindowDimensions();
+  const accent = ACCENT_PALETTES[useSettingsStore((s) => s.accentColor)];
 
   return (
     <View style={styles.banner}>
@@ -86,8 +88,8 @@ export const UpgradeProCard: React.FC<UpgradeProCardProps> = React.memo(({ onUpg
 
       {/* Centered Go pro CTA */}
       <TouchableOpacity style={styles.ctaButton} onPress={onUpgradePress} activeOpacity={0.75}>
-        <Text style={styles.ctaText}>Go pro</Text>
-        <Ionicons name="chevron-forward" size={15} color="#7C83FD" />
+        <Text style={[styles.ctaText, { color: accent.primary }]}>Go pro</Text>
+        <Ionicons name="chevron-forward" size={15} color={accent.primary} />
       </TouchableOpacity>
     </View>
   );

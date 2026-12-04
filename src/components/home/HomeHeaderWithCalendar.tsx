@@ -16,6 +16,7 @@ import Svg, { Rect, Path, Defs, Pattern, Line, Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HabitLayoutMode } from '../../types/habit';
 import { format, startOfWeek, addDays } from 'date-fns';
+import { ACCENT_PALETTES, useSettingsStore } from '../../features/settings/stores/settingsStore';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -88,6 +89,8 @@ export const HomeHeaderWithCalendar: React.FC<HomeHeaderWithCalendarProps> = Rea
 }) => {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const fullName = useSettingsStore((s) => s.fullName);
+  const accent = ACCENT_PALETTES[useSettingsStore((s) => s.accentColor)];
   const FULL_W = Math.ceil(width) + 2;
   const cx = width / 2;
 
@@ -294,7 +297,7 @@ export const HomeHeaderWithCalendar: React.FC<HomeHeaderWithCalendarProps> = Rea
         <AnimatedPath d={initialCradleFillD} animatedProps={cradleFillAnimatedProps} fill="#F5F6FA" />
 
         {/* Top Layer: Continuous Lavender Header + Grid Pattern */}
-        <AnimatedPath d={initialLavenderD} animatedProps={lavenderAnimatedProps} fill="#7C83FD" />
+        <AnimatedPath d={initialLavenderD} animatedProps={lavenderAnimatedProps} fill={accent.primary} />
         <AnimatedPath d={initialLavenderD} animatedProps={lavenderAnimatedProps} fill="url(#headerGrid)" />
 
         {/* Crisp #E4E7F2 Outer Contour Line */}
@@ -317,7 +320,7 @@ export const HomeHeaderWithCalendar: React.FC<HomeHeaderWithCalendarProps> = Rea
             </View>
           </View>
           <Animated.Text style={[styles.profileName, nameAnimatedStyle]} numberOfLines={1}>
-            Sakil obm
+            {fullName}
           </Animated.Text>
         </TouchableOpacity>
 

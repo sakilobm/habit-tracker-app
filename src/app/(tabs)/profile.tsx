@@ -21,6 +21,8 @@ export default function ProfileScreen() {
     activeSheet,
     openSheet,
     closeSheet,
+    handleOpenEditProfile,
+    handleOpenPreferences,
     handleOpenReports,
     handleToggleCloudSync,
     handleUpdateSetting,
@@ -33,8 +35,8 @@ export default function ProfileScreen() {
       {
         title: 'Account',
         items: [
-          { id: 'edit', icon: 'person-circle-outline', title: 'Edit Profile', subtitle: 'Update your name, photo, and basic details', onPress: () => openSheet('edit_profile') },
-          { id: 'prefs', icon: 'settings-outline', title: 'Preferences', subtitle: 'Customize your app experience', onPress: () => openSheet('preferences') },
+          { id: 'edit', icon: 'person-circle-outline', title: 'Edit Profile', subtitle: 'Update your name, photo, and basic details', onPress: handleOpenEditProfile },
+          { id: 'prefs', icon: 'settings-outline', title: 'Preferences', subtitle: 'Customize your app experience', onPress: handleOpenPreferences },
           { id: 'lang', icon: 'language-outline', title: 'Language', subtitle: settings.language, onPress: () => openSheet('language') },
           { id: 'notif', icon: 'notifications-outline', title: 'Reminders & Notifications', subtitle: 'Manage your notification preferences', onPress: () => openSheet('reminders') },
         ],
@@ -83,7 +85,7 @@ export default function ProfileScreen() {
         ],
       },
     ],
-    [settings.language, settings.lastSyncedLabel, settings.cloudSyncEnabled, openSheet, handleOpenReports, handleToggleCloudSync]
+    [settings.language, settings.lastSyncedLabel, settings.cloudSyncEnabled, openSheet, handleOpenEditProfile, handleOpenPreferences, handleOpenReports, handleToggleCloudSync]
   );
 
   const bottomPadding = Math.max(insets.bottom, 16) + 112;
@@ -98,7 +100,7 @@ export default function ProfileScreen() {
         <ProfileHero
           name={settings.name}
           email={settings.email}
-          onEditPress={() => openSheet('edit_profile')}
+          onEditPress={handleOpenEditProfile}
         />
 
         <UpgradeProCard onUpgradePress={() => openSheet('upgrade_pro')} />
