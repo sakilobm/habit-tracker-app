@@ -51,6 +51,27 @@ export type StatsCardStyleId =
 export type StatsCardWidth = 'full_width' | 'inset';
 export type StatsCardCorners = 'wrapped' | 'rounded' | 'flat';
 
+export interface HabitCategoryItem {
+  id: string;
+  name: string;
+  description?: string;
+  icon: string;
+  color: string;
+  bgTint: string;
+}
+
+export interface HabitChallengeItem {
+  id: string;
+  title: string;
+  reason?: string;
+  who: 'Just me' | 'Friends & Family';
+  habitIds: string[];
+  lengthDays: number;
+  completedDays: number;
+  inviteCode: string;
+  createdAt: string;
+}
+
 export interface AccentDefinition {
   key: AccentColorKey;
   label: string;
@@ -111,6 +132,21 @@ export interface AppSettingsData {
   eveningReminderEnabled: boolean;
   appLockEnabled: boolean;
   language: string;
+  // Reminders & Notifications
+  allowNotifications: boolean;
+  defaultNotificationSound: string;
+  morningNotificationTime: string;
+  afternoonNotificationTime: string;
+  eveningNotificationTime: string;
+  dailyCheckInEnabled: boolean;
+  dailyCheckInPeriod: 'morning' | 'afternoon' | 'evening' | 'custom';
+  milestoneReachedEnabled: boolean;
+  friendlyActivityEnabled: boolean;
+  commentsReactionsEnabled: boolean;
+  challengesBadgesEnabled: boolean;
+  // Categories & Challenges
+  habitCategories: HabitCategoryItem[];
+  habitChallenges: HabitChallengeItem[];
 }
 
 const DEFAULT_SETTINGS: AppSettingsData = {
@@ -146,6 +182,19 @@ const DEFAULT_SETTINGS: AppSettingsData = {
   eveningReminderEnabled: false,
   appLockEnabled: false,
   language: 'English (US)',
+  allowNotifications: true,
+  defaultNotificationSound: 'Chime',
+  morningNotificationTime: '8:00 AM',
+  afternoonNotificationTime: '2:00 PM',
+  eveningNotificationTime: '8:00 PM',
+  dailyCheckInEnabled: true,
+  dailyCheckInPeriod: 'evening',
+  milestoneReachedEnabled: true,
+  friendlyActivityEnabled: true,
+  commentsReactionsEnabled: true,
+  challengesBadgesEnabled: true,
+  habitCategories: [],
+  habitChallenges: [],
 };
 
 interface SettingsStoreState extends AppSettingsData {
@@ -177,6 +226,8 @@ function parseSettings(raw: Record<string, string>): Partial<AppSettingsData> {
   if (!Array.isArray(parsed.statsCardStyles) || parsed.statsCardStyles.length === 0) {
     parsed.statsCardStyles = parsed.statsCardMode === 'ring' ? ['classic'] : ['dots'];
   }
+  if (!Array.isArray(parsed.habitCategories)) parsed.habitCategories = [];
+  if (!Array.isArray(parsed.habitChallenges)) parsed.habitChallenges = [];
   return parsed as Partial<AppSettingsData>;
 }
 

@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
-import { LayoutAnimation, Platform, UIManager } from 'react-native';
+import { LayoutAnimation } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import {
   format,
@@ -24,10 +24,6 @@ import {
 import { useHabitStore } from '../../habits/stores/habitStore';
 import { habitRepository } from '../../../services/db/habitRepository';
 import { Habit, HabitLog, HabitWithStatus } from '../../../types/habit';
-
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 export type ProgressPeriod = 'week' | 'month' | 'year';
 
@@ -369,7 +365,7 @@ export function useProgressStats() {
         if (allDone) {
           currentStreak++;
         } else if (i === 0) {
-          continue;
+          continue; 
         } else {
           break;
         }

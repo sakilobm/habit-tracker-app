@@ -23,6 +23,10 @@ export default function ProfileScreen() {
     closeSheet,
     handleOpenEditProfile,
     handleOpenPreferences,
+    handleOpenLanguage,
+    handleOpenReminders,
+    handleOpenCategories,
+    handleOpenChallenges,
     handleOpenReports,
     handleToggleCloudSync,
     handleUpdateSetting,
@@ -37,15 +41,15 @@ export default function ProfileScreen() {
         items: [
           { id: 'edit', icon: 'person-circle-outline', title: 'Edit Profile', subtitle: 'Update your name, photo, and basic details', onPress: handleOpenEditProfile },
           { id: 'prefs', icon: 'settings-outline', title: 'Preferences', subtitle: 'Customize your app experience', onPress: handleOpenPreferences },
-          { id: 'lang', icon: 'language-outline', title: 'Language', subtitle: settings.language, onPress: () => openSheet('language') },
-          { id: 'notif', icon: 'notifications-outline', title: 'Reminders & Notifications', subtitle: 'Manage your notification preferences', onPress: () => openSheet('reminders') },
+          { id: 'lang', icon: 'language-outline', title: 'Language', subtitle: settings.language, onPress: handleOpenLanguage },
+          { id: 'notif', icon: 'notifications-outline', title: 'Reminders & Notifications', subtitle: 'Manage your notification preferences', onPress: handleOpenReminders },
         ],
       },
       {
         title: 'Habits',
         items: [
-          { id: 'cats', icon: 'grid-outline', title: 'Habit Categories', subtitle: 'Manage and organize your habits', onPress: () => openSheet('categories') },
-          { id: 'chal', icon: 'people-outline', title: 'My Challenges', subtitle: 'Track habits with family and friends', onPress: () => openSheet('challenges') },
+          { id: 'cats', icon: 'grid-outline', title: 'Habit Categories', subtitle: 'Manage and organize your habits', onPress: handleOpenCategories },
+          { id: 'chal', icon: 'people-outline', title: 'My Challenges', subtitle: 'Track habits with family and friends', onPress: handleOpenChallenges },
           { id: 'order', icon: 'layers-outline', customGlyph: 'habit_order', title: 'Habit Order', subtitle: 'Arrange the order habits appear on home', onPress: () => openSheet('habit_order') },
           { id: 'reports', icon: 'document-text-outline', title: 'Habit Reports', subtitle: 'Weekly and monthly progress breakdown', onPress: handleOpenReports },
           { id: 'arch', icon: 'archive-outline', title: 'Archived Habits', subtitle: 'Explore your past activity and consistency', onPress: () => openSheet('archived') },
@@ -85,7 +89,7 @@ export default function ProfileScreen() {
         ],
       },
     ],
-    [settings.language, settings.lastSyncedLabel, settings.cloudSyncEnabled, openSheet, handleOpenEditProfile, handleOpenPreferences, handleOpenReports, handleToggleCloudSync]
+    [settings.language, settings.lastSyncedLabel, settings.cloudSyncEnabled, openSheet, handleOpenEditProfile, handleOpenPreferences, handleOpenLanguage, handleOpenReminders, handleOpenCategories, handleOpenChallenges, handleOpenReports, handleToggleCloudSync]
   );
 
   const bottomPadding = Math.max(insets.bottom, 16) + 112;

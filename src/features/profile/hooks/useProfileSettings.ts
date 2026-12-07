@@ -120,6 +120,26 @@ export function useProfileSettings() {
     if (hapticsEnabled) void Haptics.selectionAsync();
   }, [hapticsEnabled, router]);
 
+  const handleOpenLanguage = useCallback(() => {
+    router.push('/settings/language');
+    if (hapticsEnabled) void Haptics.selectionAsync();
+  }, [hapticsEnabled, router]);
+
+  const handleOpenReminders = useCallback(() => {
+    router.push('/settings/reminders');
+    if (hapticsEnabled) void Haptics.selectionAsync();
+  }, [hapticsEnabled, router]);
+
+  const handleOpenCategories = useCallback(() => {
+    router.push('/settings/categories');
+    if (hapticsEnabled) void Haptics.selectionAsync();
+  }, [hapticsEnabled, router]);
+
+  const handleOpenChallenges = useCallback(() => {
+    router.push('/settings/challenges');
+    if (hapticsEnabled) void Haptics.selectionAsync();
+  }, [hapticsEnabled, router]);
+
   const handleOpenReports = useCallback(() => {
     router.push('/stats');
     if (hapticsEnabled) void Haptics.selectionAsync();
@@ -207,6 +227,10 @@ export function useProfileSettings() {
     closeSheet,
     handleOpenEditProfile,
     handleOpenPreferences,
+    handleOpenLanguage,
+    handleOpenReminders,
+    handleOpenCategories,
+    handleOpenChallenges,
     handleOpenReports,
     handleToggleCloudSync,
     handleUpdateSetting,

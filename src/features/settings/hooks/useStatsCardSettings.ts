@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { LayoutAnimation, Platform, UIManager } from 'react-native';
+import { LayoutAnimation } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import {
   useSettingsStore,
@@ -12,10 +12,6 @@ import {
   STATS_CARD_WIDTH_OPTIONS,
   STATS_CARD_CORNERS_OPTIONS,
 } from '../constants/preferenceOptions';
-
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 const SMOOTH_COLLAPSE = {
   duration: 210,
