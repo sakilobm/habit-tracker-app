@@ -51,6 +51,9 @@ export type StatsCardStyleId =
 export type StatsCardWidth = 'full_width' | 'inset';
 export type StatsCardCorners = 'wrapped' | 'rounded' | 'flat';
 
+export type WeeklyReportMode = 'remind' | 'generate' | 'off';
+export type WeeklyReportDay = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun';
+
 export interface HabitCategoryItem {
   id: string;
   name: string;
@@ -58,6 +61,7 @@ export interface HabitCategoryItem {
   icon: string;
   color: string;
   bgTint: string;
+  archived?: boolean;
 }
 
 export interface HabitChallengeItem {
@@ -146,10 +150,14 @@ export interface AppSettingsData {
   friendlyActivityEnabled: boolean;
   commentsReactionsEnabled: boolean;
   challengesBadgesEnabled: boolean;
-  // Categories, Challenges & Ordering
+  // Categories, Challenges, Ordering & Reports
   habitCategories: HabitCategoryItem[];
   habitChallenges: HabitChallengeItem[];
   habitOrder: string[];
+  weeklyReportMode: WeeklyReportMode;
+  weeklyReportDay: WeeklyReportDay;
+  weeklyReportTime: string;
+  weeklyReflections: Record<string, string>;
 }
 
 const DEFAULT_SETTINGS: AppSettingsData = {
@@ -199,6 +207,10 @@ const DEFAULT_SETTINGS: AppSettingsData = {
   habitCategories: [],
   habitChallenges: [],
   habitOrder: [],
+  weeklyReportMode: 'remind',
+  weeklyReportDay: 'Sun',
+  weeklyReportTime: '6:00 PM',
+  weeklyReflections: {},
 };
 
 interface SettingsStoreState extends AppSettingsData {
@@ -233,6 +245,9 @@ function parseSettings(raw: Record<string, string>): Partial<AppSettingsData> {
   if (!Array.isArray(parsed.habitCategories)) parsed.habitCategories = [];
   if (!Array.isArray(parsed.habitChallenges)) parsed.habitChallenges = [];
   if (!Array.isArray(parsed.habitOrder)) parsed.habitOrder = [];
+  if (!parsed.weeklyReflections || typeof parsed.weeklyReflections !== 'object' || Array.isArray(parsed.weeklyReflections)) {
+    parsed.weeklyReflections = {};
+  }
   return parsed as Partial<AppSettingsData>;
 }
 

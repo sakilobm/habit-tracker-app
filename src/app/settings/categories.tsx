@@ -1,27 +1,35 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { View, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SettingsHeader } from '../../components/settings/SettingsHeader';
 import {
   CategoriesActionSheets,
   CategoriesEmptyState,
-  CategoryListRowCard,
+  CategoriesGrid,
+  CategoriesSearchAndFilterBar,
 } from '../../components/settings/CategoriesWidgets';
 import { useCategoriesScreen } from '../../features/settings/hooks/useCategoriesScreen';
-import { ACCENT_PALETTES } from '../../features/settings/stores/settingsStore';
 
 /**
  * Declarative Habit Categories View Shell (< 150 lines)
- * Supports Empty state, Saved Categories list, Popular multi-select sheet & Custom Category creator.
+ * Features top-right add action, search bar, All/Active/Archived filter pills,
+ * 3-column category grid cards, and Create/Edit/Popular/Archive bottom sheets.
  */
 export default function CategoriesScreen() {
   const insets = useSafeAreaInsets();
   const {
     accentColor,
     categories,
+    filteredCategories,
+    searchQuery,
+    setSearchQuery,
+    filterTab,
+    setFilterTab,
+    getHabitCountForCategory,
     existingIds,
     activeSheet,
+    editingCategory,
     selectedPopularIds,
     customName,
     setCustomName,
@@ -31,18 +39,29 @@ export default function CategoriesScreen() {
     setCustomColorIdx,
     openPopularSheet,
     openCustomSheet,
+    openEditSheet,
     closeSheet,
     togglePopularId,
     confirmPopularCategories,
-    createCustomCategory,
+    saveCustomCategory,
+    toggleArchiveCategory,
     removeCategory,
   } = useCategoriesScreen();
 
-  const accent = ACCENT_PALETTES[accentColor];
-
   return (
     <View style={styles.container}>
-      <SettingsHeader title="Categories" />
+      <SettingsHeader
+        title="Categories"
+        rightElement={
+          <Pressable
+            onPress={openCustomSheet}
+            hitSlop={8}
+            style={({ pressed }) => [styles.headerAddBtn, pressed && { opacity: 0.72 }]}
+          >
+            <Ionicons name="add" size={20} color="#0F172A" />
+          </Pressable>
+        }
+      />
 
       {categories.length === 0 ? (
         <CategoriesEmptyState
@@ -54,36 +73,30 @@ export default function CategoriesScreen() {
         <ScrollView
           contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 28 }}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          <CategoryListRowCard categories={categories} onDelete={removeCategory} />
+          <CategoriesSearchAndFilterBar
+            searchQuery={searchQuery}
+            onChangeSearch={setSearchQuery}
+            filterTab={filterTab}
+            onSelectTab={setFilterTab}
+            accentColor={accentColor}
+          />
 
-          <View style={styles.actionsWrap}>
-            <Pressable
-              onPress={openPopularSheet}
-              style={({ pressed }) => [
-                styles.primaryBtn,
-                { backgroundColor: accent.primary },
-                pressed && { opacity: 0.9 },
-              ]}
-            >
-              <Ionicons name="layers-outline" size={18} color="#FFFFFF" />
-              <Text style={styles.primaryTxt}>Add from popular</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={openCustomSheet}
-              style={({ pressed }) => [styles.secondaryBtn, pressed && { opacity: 0.8 }]}
-            >
-              <Ionicons name="add" size={19} color="#0F172A" />
-              <Text style={styles.secondaryTxt}>Create my own</Text>
-            </Pressable>
-          </View>
+          <CategoriesGrid
+            categories={filteredCategories}
+            filterTab={filterTab}
+            searchQuery={searchQuery}
+            getHabitCount={getHabitCountForCategory}
+            onEdit={openEditSheet}
+          />
         </ScrollView>
       )}
 
       <CategoriesActionSheets
         activeSheet={activeSheet}
         accentColor={accentColor}
+        editingCategory={editingCategory}
         existingIds={existingIds}
         selectedPopularIds={selectedPopularIds}
         customName={customName}
@@ -94,7 +107,10 @@ export default function CategoriesScreen() {
         onSelectCustomColor={setCustomColorIdx}
         onTogglePopularId={togglePopularId}
         onConfirmPopular={confirmPopularCategories}
-        onConfirmCustom={createCustomCategory}
+        onConfirmCustom={saveCustomCategory}
+        onSwitchToPopular={openPopularSheet}
+        onToggleArchive={toggleArchiveCategory}
+        onDelete={removeCategory}
         onClose={closeSheet}
       />
     </View>
@@ -103,26 +119,12 @@ export default function CategoriesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F6F7FB' },
-  actionsWrap: { paddingHorizontal: 16, marginTop: 18, gap: 10 },
-  primaryBtn: {
-    height: 50,
-    borderRadius: 25,
-    flexDirection: 'row',
-    alignItems: 'center',
+  headerAddBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#F0F2F7',
     justifyContent: 'center',
-    gap: 8,
-  },
-  primaryTxt: { fontSize: 15, fontWeight: '600', color: '#FFFFFF' },
-  secondaryBtn: {
-    height: 50,
-    borderRadius: 25,
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E8F0',
   },
-  secondaryTxt: { fontSize: 15, fontWeight: '600', color: '#0F172A' },
 });

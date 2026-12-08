@@ -42,6 +42,9 @@ export default function RootLayout() {
         <Stack.Screen name="settings/challenge-detail" options={{ headerShown: false }} />
         <Stack.Screen name="settings/habit-order" options={{ headerShown: false }} />
         <Stack.Screen name="settings/archived-habits" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/habit-reports" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/weekly-report" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/report-detail" options={{ headerShown: false }} />
       </Stack>
     </GestureHandlerRootView>
   );

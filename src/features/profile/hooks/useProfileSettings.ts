@@ -151,7 +151,7 @@ export function useProfileSettings() {
   }, [hapticsEnabled, router]);
 
   const handleOpenReports = useCallback(() => {
-    router.push('/stats');
+    router.push('/settings/habit-reports');
     if (hapticsEnabled) void Haptics.selectionAsync();
   }, [hapticsEnabled, router]);
 

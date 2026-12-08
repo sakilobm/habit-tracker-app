@@ -26,12 +26,18 @@ import {
   POPULAR_CATEGORIES,
   PopularCategoryPreset,
 } from '../../features/settings/constants/accountFeatureOptions';
-import { CategoriesSheetType } from '../../features/settings/hooks/useCategoriesScreen';
+import { CategoriesSheetType, CategoryFilterTab } from '../../features/settings/hooks/useCategoriesScreen';
 import { CardPatternBackdrop } from '../home/CardPatternBackdrop';
 
 const MAX_SHEET_HEIGHT = Math.round(Dimensions.get('window').height * 0.85);
 
-/** Floating 4-tile + dashed "+" empty-state artwork matching Reference Screenshot */
+const FILTER_TABS: { key: CategoryFilterTab; label: string; heading: string }[] = [
+  { key: 'all', label: 'All', heading: 'All Categories' },
+  { key: 'active', label: 'Active', heading: 'Active Categories' },
+  { key: 'archived', label: 'Archived', heading: 'Archived Categories' },
+];
+
+/** Floating 4-tile + dashed "+" empty-state artwork when zero categories exist */
 export const CategoriesEmptyState: React.FC<{
   accentColor: AccentColorKey;
   onStartPopular: () => void;
@@ -91,43 +97,151 @@ export const CategoriesEmptyState: React.FC<{
   );
 });
 
-export const CategoryListRowCard: React.FC<{
-  categories: HabitCategoryItem[];
-  onDelete: (id: string) => void;
-}> = React.memo(({ categories, onDelete }) => (
-  <View style={styles.listCard}>
-    <CardPatternBackdrop />
-    {categories.map((cat, idx) => {
-      const isLast = idx === categories.length - 1;
-      return (
-        <View key={cat.id} style={[styles.catRow, isLast && styles.catRowLast]}>
-          <View style={[styles.catSquircle, { backgroundColor: cat.bgTint }]}>
-            <Ionicons name={(cat.icon as any) || 'layers-outline'} size={20} color={cat.color} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.catName}>{cat.name}</Text>
-            {Boolean(cat.description) && (
-              <Text style={styles.catDesc} numberOfLines={1}>
-                {cat.description}
-              </Text>
-            )}
-          </View>
+/** Search Input Bar + All / Active / Archived Filter Pills + Section Heading */
+export const CategoriesSearchAndFilterBar: React.FC<{
+  searchQuery: string;
+  onChangeSearch: (value: string) => void;
+  filterTab: CategoryFilterTab;
+  onSelectTab: (tab: CategoryFilterTab) => void;
+  accentColor: AccentColorKey;
+}> = React.memo(({ searchQuery, onChangeSearch, filterTab, onSelectTab, accentColor }) => {
+  const accent = ACCENT_PALETTES[accentColor];
+  const currentHeading = FILTER_TABS.find((t) => t.key === filterTab)?.heading ?? 'All Categories';
+
+  return (
+    <View style={styles.controlsWrap}>
+      <View style={styles.searchBar}>
+        <Ionicons name="search-outline" size={19} color="#64748B" />
+        <TextInput
+          style={styles.searchInput}
+          value={searchQuery}
+          onChangeText={onChangeSearch}
+          placeholder="Search categories"
+          placeholderTextColor="#94A3B8"
+          returnKeyType="search"
+        />
+        {searchQuery.length > 0 && (
           <Pressable
-            onPress={() => onDelete(cat.id)}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            style={({ pressed }) => [styles.deleteBtn, pressed && { opacity: 0.6 }]}
+            onPress={() => onChangeSearch('')}
+            hitSlop={10}
+            style={({ pressed }) => pressed && { opacity: 0.6 }}
           >
-            <Ionicons name="trash-outline" size={17} color="#94A3B8" />
+            <Ionicons name="close-circle" size={18} color="#94A3B8" />
           </Pressable>
-        </View>
-      );
-    })}
-  </View>
-));
+        )}
+      </View>
+
+      <View style={styles.filterRow}>
+        {FILTER_TABS.map((tab) => {
+          const active = filterTab === tab.key;
+          return (
+            <Pressable
+              key={tab.key}
+              onPress={() => onSelectTab(tab.key)}
+              style={({ pressed }) => [
+                styles.filterPill,
+                active && {
+                  backgroundColor: accent.tint,
+                  borderColor: accent.soft,
+                },
+                pressed && { opacity: 0.82 },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.filterPillTxt,
+                  active && { color: accent.primary, fontWeight: '600' },
+                ]}
+              >
+                {tab.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <Text style={styles.sectionHeading}>{currentHeading}</Text>
+    </View>
+  );
+});
+
+/** 3-Column Pastel Category Grid with top-right pencil edit badge & live habit counts */
+export const CategoriesGrid: React.FC<{
+  categories: HabitCategoryItem[];
+  filterTab: CategoryFilterTab;
+  searchQuery: string;
+  getHabitCount: (cat: HabitCategoryItem) => number;
+  onEdit: (cat: HabitCategoryItem) => void;
+}> = React.memo(({ categories, filterTab, searchQuery, getHabitCount, onEdit }) => {
+  const { width: windowWidth } = useWindowDimensions();
+  const cardWidth = Math.floor((windowWidth - 32 - 20) / 3);
+
+  if (categories.length === 0) {
+    const emptyMsg = searchQuery.trim()
+      ? `No categories match "${searchQuery.trim()}".`
+      : filterTab === 'archived'
+        ? 'No archived categories yet.'
+        : 'No active categories available.';
+
+    return (
+      <View style={styles.filteredEmptyCard}>
+        <Ionicons name="folder-open-outline" size={26} color="#94A3B8" />
+        <Text style={styles.filteredEmptyTxt}>{emptyMsg}</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.gridContainer}>
+      {categories.map((cat) => {
+        const count = getHabitCount(cat);
+        const countLabel = `${count} ${count === 1 ? 'habit' : 'habits'}`;
+        return (
+          <Pressable
+            key={cat.id}
+            onPress={() => onEdit(cat)}
+            style={({ pressed }) => [
+              styles.gridCard,
+              { width: cardWidth },
+              cat.archived && styles.gridCardArchived,
+              pressed && { transform: [{ scale: 0.97 }], opacity: 0.9 },
+            ]}
+          >
+            <CardPatternBackdrop />
+
+            <Pressable
+              onPress={() => onEdit(cat)}
+              hitSlop={8}
+              style={({ pressed }) => [styles.cornerEditBadge, pressed && { opacity: 0.65 }]}
+            >
+              <Ionicons name="pencil-outline" size={13} color="#475569" />
+            </Pressable>
+
+            <View style={[styles.gridSquircle, { backgroundColor: cat.bgTint }]}>
+              <Ionicons
+                name={(cat.icon as keyof typeof Ionicons.glyphMap) || 'layers-outline'}
+                size={19}
+                color={cat.color}
+              />
+            </View>
+
+            <Text style={styles.gridName} numberOfLines={1} ellipsizeMode="tail">
+              {cat.name}
+            </Text>
+            <Text style={styles.gridCount} numberOfLines={1}>
+              {countLabel}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+});
 
 export const CategoriesActionSheets: React.FC<{
   activeSheet: CategoriesSheetType;
   accentColor: AccentColorKey;
+  editingCategory: HabitCategoryItem | null;
   existingIds: Set<string>;
   selectedPopularIds: string[];
   customName: string;
@@ -139,10 +253,14 @@ export const CategoriesActionSheets: React.FC<{
   onTogglePopularId: (id: string) => void;
   onConfirmPopular: () => void;
   onConfirmCustom: () => void;
+  onSwitchToPopular: () => void;
+  onToggleArchive: (id: string) => void;
+  onDelete: (id: string) => void;
   onClose: () => void;
 }> = React.memo(({
   activeSheet,
   accentColor,
+  editingCategory,
   existingIds,
   selectedPopularIds,
   customName,
@@ -154,6 +272,9 @@ export const CategoriesActionSheets: React.FC<{
   onTogglePopularId,
   onConfirmPopular,
   onConfirmCustom,
+  onSwitchToPopular,
+  onToggleArchive,
+  onDelete,
   onClose,
 }) => {
   const { height: windowHeight } = useWindowDimensions();
@@ -182,9 +303,16 @@ export const CategoriesActionSheets: React.FC<{
 
   if (!activeSheet) return null;
 
+  const isEditing = Boolean(editingCategory);
   const canConfirmPopular = selectedPopularIds.length > 0;
   const canConfirmCustom = customName.trim().length > 0;
-  const pickedPalette = CATEGORY_COLOR_CHOICES[customColorIdx] ?? CATEGORY_COLOR_CHOICES[0];
+  const pickedPalette =
+    customColorIdx >= 0
+      ? CATEGORY_COLOR_CHOICES[customColorIdx] ?? CATEGORY_COLOR_CHOICES[0]
+      : editingCategory
+        ? { color: editingCategory.color, bgTint: editingCategory.bgTint }
+        : CATEGORY_COLOR_CHOICES[0];
+
   const primaryIcons = CATEGORY_ICON_CHOICES.slice(0, 6);
   const secondRowIcons = CATEGORY_ICON_CHOICES.slice(6, 11);
   const visibleColors = showMoreColors
@@ -305,12 +433,33 @@ export const CategoriesActionSheets: React.FC<{
             >
               <View style={styles.sheetHeaderRow}>
                 <View style={[styles.sheetHeaderIcon, { backgroundColor: pickedPalette.bgTint }]}>
-                  <Ionicons name={(customIcon as any) || 'layers-outline'} size={21} color={pickedPalette.color} />
+                  <Ionicons
+                    name={(customIcon as keyof typeof Ionicons.glyphMap) || 'layers-outline'}
+                    size={21}
+                    color={pickedPalette.color}
+                  />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.sheetTitle}>Category Name</Text>
-                  <Text style={styles.sheetSub}>Group similar habits together</Text>
+                  <Text style={styles.sheetTitle}>
+                    {isEditing ? 'Edit Category' : 'Category Name'}
+                  </Text>
+                  <Text style={styles.sheetSub}>
+                    {isEditing ? 'Update icon, color, or status' : 'Group similar habits together'}
+                  </Text>
                 </View>
+                {!isEditing && (
+                  <Pressable
+                    onPress={onSwitchToPopular}
+                    style={({ pressed }) => [
+                      styles.popularQuickPill,
+                      { backgroundColor: accent.tint },
+                      pressed && { opacity: 0.75 },
+                    ]}
+                  >
+                    <Ionicons name="sparkles-outline" size={13} color={accent.primary} />
+                    <Text style={[styles.popularQuickTxt, { color: accent.primary }]}>Popular</Text>
+                  </Pressable>
+                )}
               </View>
 
               <Text style={styles.fieldLabel}>NAME</Text>
@@ -320,7 +469,7 @@ export const CategoriesActionSheets: React.FC<{
                 onChangeText={onChangeCustomName}
                 placeholder="e.g. Productivity"
                 placeholderTextColor="#94A3B8"
-                autoFocus
+                autoFocus={!isEditing}
               />
 
               <Text style={styles.fieldLabel}>PICK AN ICON</Text>
@@ -396,6 +545,36 @@ export const CategoriesActionSheets: React.FC<{
                 </Pressable>
               </View>
 
+              {editingCategory && (
+                <View style={styles.editActionsRow}>
+                  <Pressable
+                    onPress={() => onToggleArchive(editingCategory.id)}
+                    style={({ pressed }) => [styles.editUtilityBtn, pressed && { opacity: 0.75 }]}
+                  >
+                    <Ionicons
+                      name={editingCategory.archived ? 'refresh-outline' : 'archive-outline'}
+                      size={16}
+                      color="#334155"
+                    />
+                    <Text style={styles.editUtilityTxt}>
+                      {editingCategory.archived ? 'Restore' : 'Archive'}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => onDelete(editingCategory.id)}
+                    style={({ pressed }) => [
+                      styles.editUtilityBtn,
+                      styles.editDeleteBtn,
+                      pressed && { opacity: 0.75 },
+                    ]}
+                  >
+                    <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                    <Text style={[styles.editUtilityTxt, { color: '#DC2626' }]}>Delete</Text>
+                  </Pressable>
+                </View>
+              )}
+
               <View style={styles.dualBtnRow}>
                 <Pressable onPress={onClose} style={styles.cancelHalfBtn}>
                   <Text style={styles.cancelHalfTxt}>Cancel</Text>
@@ -409,7 +588,7 @@ export const CategoriesActionSheets: React.FC<{
                   ]}
                 >
                   <Text style={[styles.continueHalfTxt, !canConfirmCustom && { color: '#94A3B8' }]}>
-                    Continue
+                    {isEditing ? 'Save' : 'Continue'}
                   </Text>
                 </Pressable>
               </View>
@@ -504,27 +683,121 @@ const styles = StyleSheet.create({
     borderColor: '#E5E8F0',
   },
   secondaryBtnTxt: { fontSize: 15.5, fontWeight: '600', color: '#0F172A' },
-  listCard: {
+  controlsWrap: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
+  },
+  searchBar: {
+    height: 48,
+    borderRadius: 20,
     backgroundColor: '#FFFFFF',
-    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#EAECF2',
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    color: '#0F172A',
+    paddingVertical: 0,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 14,
+  },
+  filterPill: {
+    height: 36,
+    paddingHorizontal: 16,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#EAECF2',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  filterPillTxt: {
+    fontSize: 13.5,
+    fontWeight: '500',
+    color: '#475569',
+  },
+  sectionHeading: {
+    fontSize: 15.5,
+    fontWeight: '500',
+    color: '#0F172A',
+    marginTop: 18,
+    marginBottom: 12,
+  },
+  gridContainer: {
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  gridCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: '#ECEFF6',
     borderBottomWidth: 2,
     borderBottomColor: '#E3E8F5',
-    marginHorizontal: 16,
-    marginTop: 16,
-    paddingHorizontal: 14,
+    padding: 12,
     overflow: 'hidden',
+    position: 'relative',
   },
-  catRow: {
-    flexDirection: 'row',
+  gridCardArchived: {
+    opacity: 0.68,
+  },
+  cornerEditBadge: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: 28,
+    height: 26,
+    backgroundColor: '#F2F4F8',
+    borderBottomLeftRadius: 12,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 13,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F5FA',
+    zIndex: 2,
   },
-  catRowLast: { borderBottomWidth: 0 },
+  gridSquircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  gridName: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  gridCount: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 3,
+  },
+  filteredEmptyCard: {
+    marginHorizontal: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#ECEFF6',
+    paddingVertical: 32,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    gap: 8,
+  },
+  filteredEmptyTxt: {
+    fontSize: 14,
+    color: '#64748B',
+    textAlign: 'center',
+  },
   catSquircle: {
     width: 42,
     height: 42,
@@ -534,7 +807,6 @@ const styles = StyleSheet.create({
   },
   catName: { fontSize: 15.5, fontWeight: '600', color: '#0F172A' },
   catDesc: { fontSize: 12.5, color: '#64748B', marginTop: 1 },
-  deleteBtn: { padding: 6 },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15,23,42,0.42)' },
   sheet: {
@@ -558,6 +830,18 @@ const styles = StyleSheet.create({
   },
   sheetTitle: { fontSize: 17, fontWeight: '700', color: '#0F172A' },
   sheetSub: { fontSize: 13, color: '#64748B', marginTop: 1 },
+  popularQuickPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
+  },
+  popularQuickTxt: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
   popularCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -616,7 +900,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 20,
+    marginBottom: 18,
   },
   colorsRowWrap: {
     flexWrap: 'wrap',
@@ -649,6 +933,29 @@ const styles = StyleSheet.create({
     backgroundColor: '#F3F4F8',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  editActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 12,
+  },
+  editUtilityBtn: {
+    flex: 1,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#F3F4F8',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  editDeleteBtn: {
+    backgroundColor: '#FEF2F2',
+  },
+  editUtilityTxt: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#334155',
   },
   dualBtnRow: { flexDirection: 'row', gap: 10 },
   cancelHalfBtn: {
