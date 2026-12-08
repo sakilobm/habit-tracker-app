@@ -1,20 +1,21 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
 import { useHabitStore } from '../../habits/stores/habitStore';
 import { HabitChallengeItem, useSettingsStore } from '../stores/settingsStore';
 import {
   CHALLENGE_AUDIENCE_OPTIONS,
-  CHALLENGE_LENGTH_OPTIONS,
   generateChallengeCode,
 } from '../constants/accountFeatureOptions';
 
-export type ChallengesSheetType = null | 'create' | 'selectHabits' | 'join';
+export type ChallengesSheetType = null | 'create' | 'selectHabits' | 'length' | 'join';
 
 /**
  * Headless Hook: My Challenges Screen
  * Manages personal & group challenges, nested Select Habits picker (up to 5), and Invite Code joining.
  */
 export function useChallengesScreen() {
+  const router = useRouter();
   const habits = useHabitStore((s) => s.habits);
   const accentColor = useSettingsStore((s) => s.accentColor);
   const challenges = useSettingsStore((s) => s.habitChallenges);
@@ -73,13 +74,19 @@ export function useChallengesScreen() {
     );
   }, [buzz]);
 
-  const cycleLength = useCallback(() => {
+  const openLengthSelector = useCallback(() => {
     buzz();
-    setDraftLengthDays((prev) => {
-      const idx = CHALLENGE_LENGTH_OPTIONS.indexOf(prev as any);
-      return CHALLENGE_LENGTH_OPTIONS[(idx + 1) % CHALLENGE_LENGTH_OPTIONS.length];
-    });
+    setActiveSheet('length');
   }, [buzz]);
+
+  const selectLength = useCallback(
+    (days: number) => {
+      buzz();
+      setDraftLengthDays(days);
+      setActiveSheet('create');
+    },
+    [buzz]
+  );
 
   const toggleDraftHabit = useCallback(
     (habitId: string) => {
@@ -172,10 +179,30 @@ export function useChallengesScreen() {
     [buzz]
   );
 
+  const openChallengeDetail = useCallback(
+    (challengeId: string) => {
+      router.push(`/settings/challenge-detail?id=${challengeId}`);
+      buzz();
+    },
+    [router, buzz]
+  );
+
+  const activeChallenges = useMemo(
+    () => challenges.filter((c) => c.status !== 'ended'),
+    [challenges]
+  );
+
+  const endedChallenges = useMemo(
+    () => challenges.filter((c) => c.status === 'ended'),
+    [challenges]
+  );
+
   return {
     habits,
     accentColor,
     challenges,
+    activeChallenges,
+    endedChallenges,
     activeSheet,
     draftTitle,
     setDraftTitle,
@@ -193,14 +220,16 @@ export function useChallengesScreen() {
     openCreateSheet,
     openJoinSheet,
     openHabitSelector,
+    openLengthSelector,
+    selectLength,
     returnToCreate,
     closeSheet,
     cycleAudience,
-    cycleLength,
     toggleDraftHabit,
     createChallenge,
     joinChallengeByCode,
     logChallengeDay,
     deleteChallenge,
+    openChallengeDetail,
   };
 }

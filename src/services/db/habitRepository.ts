@@ -33,6 +33,39 @@ export const habitRepository = {
   },
 
   /**
+   * Fetch all archived habits
+   */
+  getArchivedHabits(): Habit[] {
+    const db = getDatabase();
+    const rows = db.getAllSync<any>(
+      `SELECT * FROM habits WHERE archived = 1 ORDER BY created_at DESC`
+    );
+
+    return rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      description: row.description || '',
+      icon: row.icon || 'sparkles',
+      category: row.category || 'general',
+      timeOfDay: row.time_of_day,
+      frequencyType: row.frequency_type,
+      frequencyDays: row.frequency_days ? row.frequency_days.split(',').map(Number) : [1, 2, 3, 4, 5, 6, 7],
+      targetCount: row.target_count || 1,
+      unit: row.unit || 'times',
+      createdAt: row.created_at,
+      archived: true,
+    }));
+  },
+
+  /**
+   * Archive or restore a habit
+   */
+  setHabitArchived(habitId: string, archived: boolean): void {
+    const db = getDatabase();
+    db.runSync(`UPDATE habits SET archived = ? WHERE id = ?`, [archived ? 1 : 0, habitId]);
+  },
+
+  /**
    * Fetch habits with daily status for a specific date (YYYY-MM-DD)
    */
   getHabitsForDate(dateStr: string): HabitWithStatus[] {

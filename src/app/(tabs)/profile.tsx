@@ -27,6 +27,8 @@ export default function ProfileScreen() {
     handleOpenReminders,
     handleOpenCategories,
     handleOpenChallenges,
+    handleOpenHabitOrder,
+    handleOpenArchived,
     handleOpenReports,
     handleToggleCloudSync,
     handleUpdateSetting,
@@ -50,9 +52,9 @@ export default function ProfileScreen() {
         items: [
           { id: 'cats', icon: 'grid-outline', title: 'Habit Categories', subtitle: 'Manage and organize your habits', onPress: handleOpenCategories },
           { id: 'chal', icon: 'people-outline', title: 'My Challenges', subtitle: 'Track habits with family and friends', onPress: handleOpenChallenges },
-          { id: 'order', icon: 'layers-outline', customGlyph: 'habit_order', title: 'Habit Order', subtitle: 'Arrange the order habits appear on home', onPress: () => openSheet('habit_order') },
+          { id: 'order', icon: 'layers-outline', customGlyph: 'habit_order', title: 'Habit Order', subtitle: 'Arrange the order habits appear on home', onPress: handleOpenHabitOrder },
           { id: 'reports', icon: 'document-text-outline', title: 'Habit Reports', subtitle: 'Weekly and monthly progress breakdown', onPress: handleOpenReports },
-          { id: 'arch', icon: 'archive-outline', title: 'Archived Habits', subtitle: 'Explore your past activity and consistency', onPress: () => openSheet('archived') },
+          { id: 'arch', icon: 'archive-outline', title: 'Archived Habits', subtitle: 'Explore your past activity and consistency', onPress: handleOpenArchived },
         ],
       },
       {
@@ -89,7 +91,7 @@ export default function ProfileScreen() {
         ],
       },
     ],
-    [settings.language, settings.lastSyncedLabel, settings.cloudSyncEnabled, openSheet, handleOpenEditProfile, handleOpenPreferences, handleOpenLanguage, handleOpenReminders, handleOpenCategories, handleOpenChallenges, handleOpenReports, handleToggleCloudSync]
+    [settings.language, settings.lastSyncedLabel, settings.cloudSyncEnabled, openSheet, handleOpenEditProfile, handleOpenPreferences, handleOpenLanguage, handleOpenReminders, handleOpenCategories, handleOpenChallenges, handleOpenHabitOrder, handleOpenArchived, handleOpenReports, handleToggleCloudSync]
   );
 
   const bottomPadding = Math.max(insets.bottom, 16) + 112;

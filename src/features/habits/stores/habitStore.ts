@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { format } from 'date-fns';
-import { HabitLayoutMode, HabitWithStatus } from '../../../types/habit';
+import { Habit, HabitLayoutMode, HabitWithStatus } from '../../../types/habit';
 import { habitRepository } from '../../../services/db/habitRepository';
 import { initializeDatabase } from '../../../services/db/database';
 import { seedInitialHabitsIfNeeded } from '../../../services/db/seedData';
@@ -9,6 +9,7 @@ interface HabitStoreState {
   selectedDate: string;
   layoutMode: HabitLayoutMode;
   habits: HabitWithStatus[];
+  archivedHabits: Habit[];
   activeHabitForSheet: HabitWithStatus | null;
   activeHabitForStatsId: string | null;
   isInitialized: boolean;
@@ -18,8 +19,11 @@ interface HabitStoreState {
   setLayoutMode: (mode: HabitLayoutMode) => void;
   setSelectedDate: (date: string) => void;
   loadHabits: () => void;
+  loadArchivedHabits: () => void;
   toggleHabitStatus: (habitId: string) => void;
   skipHabit: (habitId: string) => void;
+  archiveHabit: (habitId: string) => void;
+  restoreHabit: (habitId: string) => void;
   deleteHabit: (habitId: string) => void;
   openHabitSheet: (habit: HabitWithStatus) => void;
   closeHabitSheet: () => void;
@@ -32,6 +36,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   selectedDate: format(new Date(), 'yyyy-MM-dd'),
   layoutMode: 'list',
   habits: [],
+  archivedHabits: [],
   activeHabitForSheet: null,
   activeHabitForStatsId: 'habit_notice_good_thing',
   isInitialized: false,
@@ -42,6 +47,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     seedInitialHabitsIfNeeded();
     set({ isInitialized: true });
     get().loadHabits();
+    get().loadArchivedHabits();
   },
 
   setLayoutMode: (mode) => set({ layoutMode: mode }),
@@ -49,6 +55,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   setSelectedDate: (date) => {
     set({ selectedDate: date });
     get().loadHabits();
+    get().loadArchivedHabits();
   },
 
   loadHabits: () => {
@@ -64,6 +71,11 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     }
   },
 
+  loadArchivedHabits: () => {
+    const archivedHabits = habitRepository.getArchivedHabits();
+    set({ archivedHabits });
+  },
+
   toggleHabitStatus: (habitId) => {
     const { selectedDate, habits } = get();
     const habit = habits.find((h) => h.id === habitId);
@@ -74,6 +86,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
 
     habitRepository.setHabitStatus(habitId, selectedDate, nextStatus, nextValue);
     get().loadHabits();
+    get().loadArchivedHabits();
   },
 
   skipHabit: (habitId) => {
@@ -83,9 +96,23 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     set({ activeHabitForSheet: null });
   },
 
+  archiveHabit: (habitId) => {
+    habitRepository.setHabitArchived(habitId, true);
+    get().loadHabits();
+    get().loadArchivedHabits();
+    set({ activeHabitForSheet: null });
+  },
+
+  restoreHabit: (habitId) => {
+    habitRepository.setHabitArchived(habitId, false);
+    get().loadHabits();
+    get().loadArchivedHabits();
+  },
+
   deleteHabit: (habitId) => {
     habitRepository.deleteHabit(habitId);
     get().loadHabits();
+    get().loadArchivedHabits();
     set({ activeHabitForSheet: null });
   },
 
@@ -111,6 +138,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     };
     habitRepository.insertHabit(newHabit);
     get().loadHabits();
+    get().loadArchivedHabits();
   },
 
   addHabitNote: (habitId, note) => {
@@ -119,6 +147,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     const status = habit?.status || 'pending';
     habitRepository.setHabitStatus(habitId, selectedDate, status, habit?.currentValue || 0, note);
     get().loadHabits();
+    get().loadArchivedHabits();
   },
 }));
 

@@ -1,18 +1,18 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SettingsHeader } from '../../components/settings/SettingsHeader';
 import {
   ChallengeCard,
   ChallengesActionSheets,
   ChallengesEmptyState,
+  ChallengesTopActionsBar,
 } from '../../components/settings/ChallengesWidgets';
 import { useChallengesScreen } from '../../features/settings/hooks/useChallengesScreen';
-import { ACCENT_PALETTES } from '../../features/settings/stores/settingsStore';
 
 /**
  * Declarative My Challenges View Shell (< 150 lines)
- * Matches Reference Screenshots: Empty state, Start Challenge + Select Habits, Join Code & Active cards.
+ * Matches Reference Screenshots: Empty state, Join/New top bar, Active/Ended lists & Start/Length/Habits sheets.
  */
 export default function ChallengesScreen() {
   const insets = useSafeAreaInsets();
@@ -20,6 +20,8 @@ export default function ChallengesScreen() {
     habits,
     accentColor,
     challenges,
+    activeChallenges,
+    endedChallenges,
     activeSheet,
     draftTitle,
     setDraftTitle,
@@ -34,18 +36,16 @@ export default function ChallengesScreen() {
     openCreateSheet,
     openJoinSheet,
     openHabitSelector,
+    openLengthSelector,
+    selectLength,
     returnToCreate,
     closeSheet,
     cycleAudience,
-    cycleLength,
     toggleDraftHabit,
     createChallenge,
     joinChallengeByCode,
-    logChallengeDay,
-    deleteChallenge,
+    openChallengeDetail,
   } = useChallengesScreen();
-
-  const accent = ACCENT_PALETTES[accentColor];
 
   return (
     <View style={styles.container}>
@@ -62,35 +62,39 @@ export default function ChallengesScreen() {
           contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 28 }}
           showsVerticalScrollIndicator={false}
         >
-          {challenges.map((chal) => (
-            <ChallengeCard
-              key={chal.id}
-              challenge={chal}
-              accentColor={accentColor}
-              onLogDay={logChallengeDay}
-              onDelete={deleteChallenge}
-            />
-          ))}
+          <ChallengesTopActionsBar
+            accentColor={accentColor}
+            onJoin={openJoinSheet}
+            onCreate={openCreateSheet}
+          />
 
-          <View style={styles.actionsWrap}>
-            <Pressable
-              onPress={openCreateSheet}
-              style={({ pressed }) => [
-                styles.primaryBtn,
-                { backgroundColor: accent.primary },
-                pressed && { opacity: 0.9 },
-              ]}
-            >
-              <Text style={styles.primaryTxt}>New challenge</Text>
-            </Pressable>
+          {activeChallenges.length > 0 && (
+            <>
+              <Text style={styles.sectionHeading}>Active</Text>
+              {activeChallenges.map((chal) => (
+                <ChallengeCard
+                  key={chal.id}
+                  challenge={chal}
+                  habits={habits}
+                  onPress={openChallengeDetail}
+                />
+              ))}
+            </>
+          )}
 
-            <Pressable
-              onPress={openJoinSheet}
-              style={({ pressed }) => [styles.secondaryBtn, pressed && { opacity: 0.8 }]}
-            >
-              <Text style={styles.secondaryTxt}>Join with code</Text>
-            </Pressable>
-          </View>
+          {endedChallenges.length > 0 && (
+            <>
+              <Text style={styles.sectionHeading}>Ended</Text>
+              {endedChallenges.map((chal) => (
+                <ChallengeCard
+                  key={chal.id}
+                  challenge={chal}
+                  habits={habits}
+                  onPress={openChallengeDetail}
+                />
+              ))}
+            </>
+          )}
         </ScrollView>
       )}
 
@@ -109,7 +113,8 @@ export default function ChallengesScreen() {
         onChangeReason={setDraftReason}
         onCycleAudience={cycleAudience}
         onOpenHabitSelector={openHabitSelector}
-        onCycleLength={cycleLength}
+        onOpenLengthSelector={openLengthSelector}
+        onSelectLength={selectLength}
         onToggleHabit={toggleDraftHabit}
         onReturnToCreate={returnToCreate}
         onCreateChallenge={createChallenge}
@@ -123,22 +128,12 @@ export default function ChallengesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F6F7FB' },
-  actionsWrap: { paddingHorizontal: 16, marginTop: 18, gap: 10 },
-  primaryBtn: {
-    height: 50,
-    borderRadius: 25,
-    justifyContent: 'center',
-    alignItems: 'center',
+  sectionHeading: {
+    fontSize: 15.5,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginHorizontal: 18,
+    marginTop: 14,
+    marginBottom: 10,
   },
-  primaryTxt: { fontSize: 15.5, fontWeight: '600', color: '#FFFFFF' },
-  secondaryBtn: {
-    height: 50,
-    borderRadius: 25,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E8F0',
-  },
-  secondaryTxt: { fontSize: 15.5, fontWeight: '600', color: '#0F172A' },
 });

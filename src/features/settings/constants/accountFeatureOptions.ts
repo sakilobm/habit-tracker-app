@@ -62,7 +62,16 @@ export const CATEGORY_ICON_CHOICES: (keyof typeof Ionicons.glyphMap)[] = [
   'body-outline',
   'footsteps-outline',
   'cafe-outline',
-  'ellipsis-horizontal',
+  'flame-outline',
+];
+
+export const CATEGORY_EXTRA_ICON_CHOICES: (keyof typeof Ionicons.glyphMap)[] = [
+  'heart-outline',
+  'leaf-outline',
+  'musical-notes-outline',
+  'cash-outline',
+  'code-slash-outline',
+  'bulb-outline',
 ];
 
 export const CATEGORY_COLOR_CHOICES: { color: string; bgTint: string }[] = [
@@ -73,9 +82,28 @@ export const CATEGORY_COLOR_CHOICES: { color: string; bgTint: string }[] = [
   { color: '#C084FC', bgTint: '#F3E8FF' },
   { color: '#3B82F6', bgTint: '#DBEAFE' },
   { color: '#4ADE80', bgTint: '#DCFCE7' },
+  { color: '#0D9488', bgTint: '#CCFBF1' },
+  { color: '#EA580C', bgTint: '#FFEDD5' },
+  { color: '#EC4899', bgTint: '#FCE7F3' },
+  { color: '#6366F1', bgTint: '#E0E7FF' },
+  { color: '#0F172A', bgTint: '#E2E8F0' },
 ];
 
-export const CHALLENGE_LENGTH_OPTIONS = [7, 14, 21, 30, 66, 100] as const;
+export interface ChallengeLengthOption {
+  days: number; // 0 = Ongoing
+  label: string;
+}
+
+export const CHALLENGE_LENGTH_OPTIONS: ChallengeLengthOption[] = [
+  { days: 7, label: '7 days' },
+  { days: 21, label: '21 days' },
+  { days: 30, label: '30 days' },
+  { days: 0, label: 'Ongoing' },
+];
+
+export function formatChallengeLength(days: number): string {
+  return days === 0 ? 'Ongoing' : `${days} days`;
+}
 
 export const CHALLENGE_AUDIENCE_OPTIONS = ['Just me', 'Friends & Family'] as const;
 

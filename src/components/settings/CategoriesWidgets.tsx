@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -6,13 +6,14 @@ import {
   Pressable,
   Modal,
   FlatList,
+  ScrollView,
   TextInput,
-  KeyboardAvoidingView,
-  Platform,
   Dimensions,
+  useWindowDimensions,
 } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
+import { useKeyboardHeight } from '../../features/settings/hooks/useKeyboardHeight';
 import {
   ACCENT_PALETTES,
   AccentColorKey,
@@ -20,6 +21,7 @@ import {
 } from '../../features/settings/stores/settingsStore';
 import {
   CATEGORY_COLOR_CHOICES,
+  CATEGORY_EXTRA_ICON_CHOICES,
   CATEGORY_ICON_CHOICES,
   POPULAR_CATEGORIES,
   PopularCategoryPreset,
@@ -154,12 +156,18 @@ export const CategoriesActionSheets: React.FC<{
   onConfirmCustom,
   onClose,
 }) => {
+  const { height: windowHeight } = useWindowDimensions();
+  const keyboardHeight = useKeyboardHeight(Boolean(activeSheet));
   const accent = ACCENT_PALETTES[accentColor];
   const sheetY = useSharedValue(64);
   const sheetOpacity = useSharedValue(0);
+  const [showMoreIcons, setShowMoreIcons] = useState(false);
+  const [showMoreColors, setShowMoreColors] = useState(false);
 
   useEffect(() => {
     if (activeSheet) {
+      setShowMoreIcons(false);
+      setShowMoreColors(false);
       sheetY.value = 64;
       sheetOpacity.value = 0;
       sheetY.value = withSpring(0, { damping: 24, stiffness: 320, mass: 0.72 });
@@ -176,16 +184,45 @@ export const CategoriesActionSheets: React.FC<{
 
   const canConfirmPopular = selectedPopularIds.length > 0;
   const canConfirmCustom = customName.trim().length > 0;
+  const pickedPalette = CATEGORY_COLOR_CHOICES[customColorIdx] ?? CATEGORY_COLOR_CHOICES[0];
+  const primaryIcons = CATEGORY_ICON_CHOICES.slice(0, 6);
+  const secondRowIcons = CATEGORY_ICON_CHOICES.slice(6, 11);
+  const visibleColors = showMoreColors
+    ? CATEGORY_COLOR_CHOICES
+    : CATEGORY_COLOR_CHOICES.slice(0, 7);
+
+  const renderIconTile = (icon: keyof typeof Ionicons.glyphMap) => {
+    const active = customIcon === icon;
+    return (
+      <Pressable
+        key={icon}
+        onPress={() => onSelectCustomIcon(icon)}
+        style={({ pressed }) => [
+          styles.iconChoiceBox,
+          active && {
+            backgroundColor: pickedPalette.bgTint,
+            borderColor: pickedPalette.color,
+          },
+          pressed && { transform: [{ scale: 0.94 }] },
+        ]}
+      >
+        <Ionicons name={icon} size={20} color={active ? pickedPalette.color : '#0F172A'} />
+      </Pressable>
+    );
+  };
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={styles.modalRoot}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <View style={[styles.modalRoot, { paddingBottom: keyboardHeight }]}>
         <Pressable style={styles.backdrop} onPress={onClose} />
 
-        <Animated.View style={[styles.sheet, animStyle]}>
+        <Animated.View
+          style={[
+            styles.sheet,
+            { maxHeight: Math.max(260, windowHeight - keyboardHeight - 40) },
+            animStyle,
+          ]}
+        >
           <View style={styles.handle} />
 
           {activeSheet === 'popular' && (
@@ -261,10 +298,14 @@ export const CategoriesActionSheets: React.FC<{
           )}
 
           {activeSheet === 'custom' && (
-            <>
+            <ScrollView
+              bounces={false}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
               <View style={styles.sheetHeaderRow}>
-                <View style={styles.sheetHeaderIcon}>
-                  <Ionicons name="layers-outline" size={20} color="#0F172A" />
+                <View style={[styles.sheetHeaderIcon, { backgroundColor: pickedPalette.bgTint }]}>
+                  <Ionicons name={(customIcon as any) || 'layers-outline'} size={21} color={pickedPalette.color} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.sheetTitle}>Category Name</Text>
@@ -283,50 +324,75 @@ export const CategoriesActionSheets: React.FC<{
               />
 
               <Text style={styles.fieldLabel}>PICK AN ICON</Text>
-              <View style={styles.iconsGrid}>
-                {CATEGORY_ICON_CHOICES.map((icon) => {
-                  const active = customIcon === icon;
-                  return (
-                    <Pressable
-                      key={icon}
-                      onPress={() => onSelectCustomIcon(icon)}
-                      style={({ pressed }) => [
-                        styles.iconChoiceBox,
-                        active && { backgroundColor: accent.tint, borderColor: accent.primary, borderWidth: 1.5 },
-                        pressed && { transform: [{ scale: 0.94 }] },
-                      ]}
-                    >
-                      <Ionicons
-                        name={icon}
-                        size={20}
-                        color={active ? accent.primary : '#0F172A'}
-                      />
-                    </Pressable>
-                  );
-                })}
+              <View style={styles.iconRow}>{primaryIcons.map(renderIconTile)}</View>
+
+              <View style={styles.iconRow}>
+                {secondRowIcons.map(renderIconTile)}
+                <Pressable
+                  onPress={() => setShowMoreIcons((prev) => !prev)}
+                  style={({ pressed }) => [
+                    styles.iconChoiceBox,
+                    showMoreIcons && {
+                      backgroundColor: pickedPalette.bgTint,
+                      borderColor: pickedPalette.color,
+                    },
+                    pressed && { transform: [{ scale: 0.94 }] },
+                  ]}
+                >
+                  <Ionicons
+                    name={showMoreIcons ? 'chevron-up' : 'ellipsis-horizontal'}
+                    size={19}
+                    color={showMoreIcons ? pickedPalette.color : '#0F172A'}
+                  />
+                </Pressable>
               </View>
 
+              {showMoreIcons && (
+                <View style={styles.iconRow}>{CATEGORY_EXTRA_ICON_CHOICES.map(renderIconTile)}</View>
+              )}
+
               <Text style={styles.fieldLabel}>PICK A COLOR</Text>
-              <View style={styles.colorsRow}>
-                {CATEGORY_COLOR_CHOICES.map((swatch, idx) => {
+              <View style={[styles.colorsRow, showMoreColors && styles.colorsRowWrap]}>
+                {visibleColors.map((swatch, idx) => {
                   const active = customColorIdx === idx;
                   return (
                     <Pressable
                       key={swatch.color}
                       onPress={() => onSelectCustomColor(idx)}
                       style={[
-                        styles.colorCircle,
-                        { backgroundColor: swatch.color },
-                        active && styles.colorCircleActive,
+                        styles.colorRingOuter,
+                        active && [
+                          styles.colorRingOuterActive,
+                          { borderColor: swatch.color },
+                        ],
                       ]}
-                    />
+                    >
+                      <View
+                        style={[
+                          styles.colorCircle,
+                          active && styles.colorCircleSmall,
+                          { backgroundColor: swatch.color },
+                        ]}
+                      />
+                    </Pressable>
                   );
                 })}
                 <Pressable
-                  onPress={() => onSelectCustomColor((customColorIdx + 1) % CATEGORY_COLOR_CHOICES.length)}
-                  style={styles.colorDropper}
+                  onPress={() => setShowMoreColors((prev) => !prev)}
+                  style={[
+                    styles.colorDropper,
+                    showMoreColors && {
+                      backgroundColor: pickedPalette.bgTint,
+                      borderColor: pickedPalette.color,
+                      borderWidth: 1.4,
+                    },
+                  ]}
                 >
-                  <Ionicons name="eyedrop-outline" size={16} color="#475569" />
+                  <Ionicons
+                    name="eyedrop-outline"
+                    size={16}
+                    color={showMoreColors ? pickedPalette.color : '#475569'}
+                  />
                 </Pressable>
               </View>
 
@@ -339,16 +405,18 @@ export const CategoriesActionSheets: React.FC<{
                   onPress={onConfirmCustom}
                   style={[
                     styles.continueHalfBtn,
-                    { backgroundColor: accent.primary, opacity: canConfirmCustom ? 1 : 0.55 },
+                    { backgroundColor: canConfirmCustom ? pickedPalette.color : '#E5E7EB' },
                   ]}
                 >
-                  <Text style={styles.continueHalfTxt}>Continue</Text>
+                  <Text style={[styles.continueHalfTxt, !canConfirmCustom && { color: '#94A3B8' }]}>
+                    Continue
+                  </Text>
                 </Pressable>
               </View>
-            </>
+            </ScrollView>
           )}
         </Animated.View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 });
@@ -529,16 +597,17 @@ const styles = StyleSheet.create({
     color: '#0F172A',
     marginBottom: 8,
   },
-  iconsGrid: {
+  iconRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: 10,
-    marginBottom: 8,
+    marginBottom: 10,
   },
   iconChoiceBox: {
-    width: '14.2%',
-    aspectRatio: 1,
+    flex: 1,
+    height: 46,
     borderRadius: 14,
+    borderWidth: 1.6,
+    borderColor: 'transparent',
     backgroundColor: '#F3F4F8',
     justifyContent: 'center',
     alignItems: 'center',
@@ -549,8 +618,30 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 20,
   },
-  colorCircle: { width: 32, height: 32, borderRadius: 16 },
-  colorCircleActive: { borderWidth: 3, borderColor: '#FFFFFF', shadowColor: '#0F172A', shadowOpacity: 0.25, shadowRadius: 4, elevation: 4 },
+  colorsRowWrap: {
+    flexWrap: 'wrap',
+    justifyContent: 'flex-start',
+    gap: 12,
+  },
+  colorRingOuter: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  colorRingOuterActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.22,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  colorCircle: { width: 30, height: 30, borderRadius: 15 },
+  colorCircleSmall: { width: 24, height: 24, borderRadius: 12 },
   colorDropper: {
     width: 32,
     height: 32,

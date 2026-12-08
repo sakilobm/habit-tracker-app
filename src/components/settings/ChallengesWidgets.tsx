@@ -7,18 +7,22 @@ import {
   Modal,
   ScrollView,
   TextInput,
-  KeyboardAvoidingView,
-  Platform,
   Dimensions,
+  useWindowDimensions,
 } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
+import { useKeyboardHeight } from '../../features/settings/hooks/useKeyboardHeight';
 import {
   ACCENT_PALETTES,
   AccentColorKey,
   HabitChallengeItem,
 } from '../../features/settings/stores/settingsStore';
 import { ChallengesSheetType } from '../../features/settings/hooks/useChallengesScreen';
+import {
+  CHALLENGE_LENGTH_OPTIONS,
+  formatChallengeLength,
+} from '../../features/settings/constants/accountFeatureOptions';
 import { HabitWithStatus } from '../../types/habit';
 import { BeautifulHabitIcon } from '../home/BeautifulHabitIcon';
 import { CardPatternBackdrop } from '../home/CardPatternBackdrop';
@@ -65,68 +69,69 @@ export const ChallengesEmptyState: React.FC<{
   );
 });
 
+export const ChallengesTopActionsBar: React.FC<{
+  accentColor: AccentColorKey;
+  onJoin: () => void;
+  onCreate: () => void;
+}> = React.memo(({ accentColor, onJoin, onCreate }) => {
+  const accent = ACCENT_PALETTES[accentColor];
+  return (
+    <View style={styles.topActionRow}>
+      <Pressable
+        onPress={onJoin}
+        style={({ pressed }) => [styles.topSecondaryBtn, pressed && { opacity: 0.78 }]}
+      >
+        <Text style={styles.topSecondaryTxt}>Join with code</Text>
+      </Pressable>
+      <Pressable
+        onPress={onCreate}
+        style={({ pressed }) => [
+          styles.topPrimaryBtn,
+          { backgroundColor: accent.primary },
+          pressed && { opacity: 0.9 },
+        ]}
+      >
+        <Text style={styles.topPrimaryTxt}>New challenge</Text>
+      </Pressable>
+    </View>
+  );
+});
+
 export const ChallengeCard: React.FC<{
   challenge: HabitChallengeItem;
-  accentColor: AccentColorKey;
-  onLogDay: (id: string) => void;
-  onDelete: (id: string) => void;
-}> = React.memo(({ challenge, accentColor, onLogDay, onDelete }) => {
-  const accent = ACCENT_PALETTES[accentColor];
-  const pct = Math.min(
-    100,
-    Math.round((challenge.completedDays / Math.max(challenge.lengthDays, 1)) * 100)
-  );
+  habits: HabitWithStatus[];
+  onPress: (id: string) => void;
+}> = React.memo(({ challenge, habits, onPress }) => {
+  const firstHabit = habits.find((h) => challenge.habitIds.includes(h.id)) ?? habits[0];
+  const whoLabel = challenge.who === 'Just me' ? 'Solo' : 'Group';
+  const lengthPrefix =
+    challenge.lengthDays === 0
+      ? 'Ongoing'
+      : `${Math.max(0, challenge.lengthDays - challenge.completedDays)} days left`;
+  const habitCount = Math.max(challenge.habitIds.length, 1);
 
   return (
-    <View style={styles.challengeCard}>
+    <Pressable
+      onPress={() => onPress(challenge.id)}
+      style={({ pressed }) => [styles.challengeRowCard, pressed && { opacity: 0.78 }]}
+    >
       <CardPatternBackdrop />
-
-      <View style={styles.chalHeader}>
-        <View style={[styles.chalIcon, { backgroundColor: accent.tint }]}>
-          <Ionicons name="trophy-outline" size={20} color={accent.primary} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.chalTitle}>{challenge.title}</Text>
-          <Text style={styles.chalMeta}>
-            {challenge.who} · {challenge.habitIds.length || 1} {challenge.habitIds.length === 1 ? 'habit' : 'habits'}
-          </Text>
-        </View>
-        <Pressable onPress={() => onDelete(challenge.id)} hitSlop={10}>
-          <Ionicons name="trash-outline" size={17} color="#94A3B8" />
-        </Pressable>
-      </View>
-
-      {Boolean(challenge.reason) && (
-        <Text style={styles.chalReason} numberOfLines={2}>
-          “{challenge.reason}”
+      <BeautifulHabitIcon
+        icon={firstHabit?.icon || 'trophy-outline'}
+        title={firstHabit?.title || challenge.title}
+        size={44}
+        filled={false}
+      />
+      <View style={{ flex: 1, marginLeft: 13 }}>
+        <Text style={styles.chalTitle} numberOfLines={1}>
+          {challenge.title}
         </Text>
-      )}
-
-      <View style={styles.progressTrack}>
-        <View style={[styles.progressFill, { width: `${pct}%`, backgroundColor: accent.primary }]} />
-      </View>
-
-      <View style={styles.chalFooter}>
-        <View style={styles.codeBadge}>
-          <Text style={styles.codeBadgeTxt}>{challenge.inviteCode}</Text>
-        </View>
-
-        <Text style={styles.dayProgressTxt}>
-          Day {challenge.completedDays} / {challenge.lengthDays}
+        <Text style={styles.chalMeta} numberOfLines={1}>
+          {lengthPrefix} · {whoLabel} · {habitCount} {habitCount === 1 ? 'habit' : 'habits'}
         </Text>
-
-        <Pressable
-          onPress={() => onLogDay(challenge.id)}
-          style={({ pressed }) => [
-            styles.logDayBtn,
-            { backgroundColor: accent.tint },
-            pressed && { opacity: 0.72 },
-          ]}
-        >
-          <Text style={[styles.logDayTxt, { color: accent.primary }]}>+1 Day</Text>
-        </Pressable>
       </View>
-    </View>
+      <Ionicons name="chevron-forward" size={18} color="#64748B" />
+    </Pressable>
   );
 });
 
@@ -145,7 +150,8 @@ export const ChallengesActionSheets: React.FC<{
   onChangeReason: (v: string) => void;
   onCycleAudience: () => void;
   onOpenHabitSelector: () => void;
-  onCycleLength: () => void;
+  onOpenLengthSelector: () => void;
+  onSelectLength: (days: number) => void;
   onToggleHabit: (id: string) => void;
   onReturnToCreate: () => void;
   onCreateChallenge: () => void;
@@ -167,7 +173,8 @@ export const ChallengesActionSheets: React.FC<{
   onChangeReason,
   onCycleAudience,
   onOpenHabitSelector,
-  onCycleLength,
+  onOpenLengthSelector,
+  onSelectLength,
   onToggleHabit,
   onReturnToCreate,
   onCreateChallenge,
@@ -175,6 +182,8 @@ export const ChallengesActionSheets: React.FC<{
   onJoinChallenge,
   onClose,
 }) => {
+  const { height: windowHeight } = useWindowDimensions();
+  const keyboardHeight = useKeyboardHeight(Boolean(activeSheet));
   const accent = ACCENT_PALETTES[accentColor];
   const sheetY = useSharedValue(64);
   const sheetOpacity = useSharedValue(0);
@@ -200,17 +209,24 @@ export const ChallengesActionSheets: React.FC<{
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={styles.modalRoot}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <View style={[styles.modalRoot, { paddingBottom: keyboardHeight }]}>
         <Pressable style={styles.backdrop} onPress={onClose} />
 
-        <Animated.View style={[styles.sheet, animStyle]}>
+        <Animated.View
+          style={[
+            styles.sheet,
+            { maxHeight: Math.max(260, windowHeight - keyboardHeight - 40) },
+            animStyle,
+          ]}
+        >
           <View style={styles.handle} />
 
           {activeSheet === 'create' && (
-            <>
+            <ScrollView
+              bounces={false}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
               <View style={styles.sheetHeaderRow}>
                 <View style={styles.sheetHeaderIcon}>
                   <Ionicons name="trophy-outline" size={20} color="#0F172A" />
@@ -278,7 +294,7 @@ export const ChallengesActionSheets: React.FC<{
                 </Pressable>
 
                 <Pressable
-                  onPress={onCycleLength}
+                  onPress={onOpenLengthSelector}
                   style={({ pressed }) => [styles.optionRow, styles.optionRowLast, pressed && { opacity: 0.72 }]}
                 >
                   <View style={styles.optionLeft}>
@@ -288,7 +304,7 @@ export const ChallengesActionSheets: React.FC<{
                     <Text style={styles.optLabel}>Length</Text>
                   </View>
                   <View style={styles.optRight}>
-                    <Text style={styles.optVal}>{draftLengthDays} days</Text>
+                    <Text style={styles.optVal}>{formatChallengeLength(draftLengthDays)}</Text>
                     <Ionicons name="chevron-forward" size={15} color="#64748B" />
                   </View>
                 </Pressable>
@@ -304,6 +320,49 @@ export const ChallengesActionSheets: React.FC<{
               >
                 <Text style={styles.sheetCtaTxt}>Start challenge</Text>
               </Pressable>
+            </ScrollView>
+          )}
+
+          {activeSheet === 'length' && (
+            <>
+              <View style={styles.sheetHeaderRow}>
+                <View style={styles.sheetHeaderIcon}>
+                  <Ionicons name="calendar-outline" size={20} color="#0F172A" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.sheetTitle}>Length</Text>
+                  <Text style={styles.sheetSub}>How long it runs</Text>
+                </View>
+                <Pressable onPress={onReturnToCreate} hitSlop={10}>
+                  <Ionicons name="close" size={22} color="#475569" />
+                </Pressable>
+              </View>
+
+              <View style={styles.lengthCard}>
+                <CardPatternBackdrop />
+                {CHALLENGE_LENGTH_OPTIONS.map((opt, idx) => {
+                  const selected = draftLengthDays === opt.days;
+                  const isLast = idx === CHALLENGE_LENGTH_OPTIONS.length - 1;
+                  return (
+                    <Pressable
+                      key={opt.days}
+                      onPress={() => onSelectLength(opt.days)}
+                      style={({ pressed }) => [
+                        styles.lengthOptionRow,
+                        isLast && styles.lengthOptionLast,
+                        pressed && { opacity: 0.7 },
+                      ]}
+                    >
+                      <Text style={styles.lengthOptionText}>{opt.label}</Text>
+                      {selected && (
+                        <View style={[styles.lengthCheckCircle, { backgroundColor: accent.primary }]}>
+                          <Ionicons name="checkmark" size={13} color="#FFFFFF" />
+                        </View>
+                      )}
+                    </Pressable>
+                  );
+                })}
+              </View>
             </>
           )}
 
@@ -402,7 +461,7 @@ export const ChallengesActionSheets: React.FC<{
             </>
           )}
         </Animated.View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 });
@@ -452,31 +511,49 @@ const styles = StyleSheet.create({
     borderColor: '#E5E8F0',
   },
   secondaryBtnTxt: { fontSize: 15.5, fontWeight: '600', color: '#0F172A' },
-  challengeCard: {
+  challengeRowCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 22,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: '#ECEFF6',
     borderBottomWidth: 2,
     borderBottomColor: '#E3E8F5',
-    padding: 15,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
     marginHorizontal: 16,
-    marginTop: 14,
+    marginBottom: 12,
     overflow: 'hidden',
   },
-  chalHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
-  chalIcon: { width: 42, height: 42, borderRadius: 13, justifyContent: 'center', alignItems: 'center' },
-  chalTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
-  chalMeta: { fontSize: 12.5, color: '#64748B', marginTop: 1 },
-  chalReason: { fontSize: 13, color: '#475569', fontStyle: 'italic', marginBottom: 10 },
-  progressTrack: { height: 7, borderRadius: 3.5, backgroundColor: '#EEF0F5', overflow: 'hidden', marginBottom: 12 },
-  progressFill: { height: 7, borderRadius: 3.5 },
-  chalFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  codeBadge: { backgroundColor: '#F3F4F8', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
-  codeBadgeTxt: { fontSize: 12, fontWeight: '700', color: '#334155', letterSpacing: 0.6 },
-  dayProgressTxt: { fontSize: 13, fontWeight: '600', color: '#475569' },
-  logDayBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 },
-  logDayTxt: { fontSize: 12.5, fontWeight: '700' },
+  chalTitle: { fontSize: 15.5, fontWeight: '600', color: '#0F172A' },
+  chalMeta: { fontSize: 13, color: '#64748B', marginTop: 2 },
+  lengthCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#ECEFF6',
+    paddingHorizontal: 16,
+    overflow: 'hidden',
+    marginBottom: 8,
+  },
+  lengthOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F5FA',
+  },
+  lengthOptionLast: { borderBottomWidth: 0 },
+  lengthOptionText: { fontSize: 15.5, fontWeight: '500', color: '#0F172A' },
+  lengthCheckCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15,23,42,0.42)' },
   sheet: {
@@ -591,4 +668,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   errorText: { fontSize: 12.5, color: '#DC2626', marginBottom: 10 },
+  topActionRow: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, marginTop: 14, marginBottom: 8 },
+  topSecondaryBtn: { flex: 1, height: 48, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E5E8F0', justifyContent: 'center', alignItems: 'center' },
+  topSecondaryTxt: { fontSize: 14.5, fontWeight: '600', color: '#0F172A' },
+  topPrimaryBtn: { flex: 1, height: 48, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
+  topPrimaryTxt: { fontSize: 14.5, fontWeight: '600', color: '#FFFFFF' },
 });

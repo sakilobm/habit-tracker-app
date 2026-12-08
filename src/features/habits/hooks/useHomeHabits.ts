@@ -9,6 +9,7 @@ import {
 import * as Haptics from 'expo-haptics';
 import { format, startOfWeek, addDays, subWeeks } from 'date-fns';
 import { useHabitStore } from '../stores/habitStore';
+import { sortHabitsByOrder, useSettingsStore } from '../../settings/stores/settingsStore';
 import { habitRepository } from '../../../services/db/habitRepository';
 import { HabitLayoutMode, HabitWithStatus } from '../../../types/habit';
 
@@ -56,6 +57,7 @@ export function useHomeHabits() {
     closeHabitSheet,
   } = useHabitStore();
 
+  const habitOrder = useSettingsStore((s) => s.habitOrder);
   const scrollY = useSharedValue(0);
   const initialIdx = MODE_TO_INDEX[layoutMode];
   const activeTabIdx = useSharedValue(initialIdx);
@@ -294,9 +296,14 @@ export function useHomeHabits() {
     return map;
   }, [habits, selectedDate, isInitialized]);
 
+  const orderedHabits = useMemo(
+    () => sortHabitsByOrder(habits, habitOrder),
+    [habits, habitOrder]
+  );
+
   return {
     isInitialized,
-    habits,
+    habits: orderedHabits,
     layoutMode,
     selectedDate,
     activeHabitForSheet,

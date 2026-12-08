@@ -1,7 +1,8 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSettingsStore } from '../features/settings/stores/settingsStore';
 
 /**
@@ -16,7 +17,7 @@ export default function RootLayout() {
   }, [hydrateSettings]);
 
   return (
-    <View style={styles.container}>
+    <GestureHandlerRootView style={styles.container}>
       <StatusBar style="light" />
       <Stack
         screenOptions={{
@@ -38,8 +39,11 @@ export default function RootLayout() {
         <Stack.Screen name="settings/reminders" options={{ headerShown: false }} />
         <Stack.Screen name="settings/categories" options={{ headerShown: false }} />
         <Stack.Screen name="settings/challenges" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/challenge-detail" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/habit-order" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/archived-habits" options={{ headerShown: false }} />
       </Stack>
-    </View>
+    </GestureHandlerRootView>
   );
 }
 

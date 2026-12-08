@@ -140,6 +140,16 @@ export function useProfileSettings() {
     if (hapticsEnabled) void Haptics.selectionAsync();
   }, [hapticsEnabled, router]);
 
+  const handleOpenHabitOrder = useCallback(() => {
+    router.push('/settings/habit-order');
+    if (hapticsEnabled) void Haptics.selectionAsync();
+  }, [hapticsEnabled, router]);
+
+  const handleOpenArchived = useCallback(() => {
+    router.push('/settings/archived-habits');
+    if (hapticsEnabled) void Haptics.selectionAsync();
+  }, [hapticsEnabled, router]);
+
   const handleOpenReports = useCallback(() => {
     router.push('/stats');
     if (hapticsEnabled) void Haptics.selectionAsync();
@@ -231,6 +241,8 @@ export function useProfileSettings() {
     handleOpenReminders,
     handleOpenCategories,
     handleOpenChallenges,
+    handleOpenHabitOrder,
+    handleOpenArchived,
     handleOpenReports,
     handleToggleCloudSync,
     handleUpdateSetting,

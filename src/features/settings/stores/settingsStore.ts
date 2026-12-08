@@ -66,8 +66,10 @@ export interface HabitChallengeItem {
   reason?: string;
   who: 'Just me' | 'Friends & Family';
   habitIds: string[];
-  lengthDays: number;
+  lengthDays: number; // 0 = Ongoing
   completedDays: number;
+  completedDates?: string[]; // YYYY-MM-DD days where all challenge habits finished
+  status?: 'active' | 'ended';
   inviteCode: string;
   createdAt: string;
 }
@@ -144,9 +146,10 @@ export interface AppSettingsData {
   friendlyActivityEnabled: boolean;
   commentsReactionsEnabled: boolean;
   challengesBadgesEnabled: boolean;
-  // Categories & Challenges
+  // Categories, Challenges & Ordering
   habitCategories: HabitCategoryItem[];
   habitChallenges: HabitChallengeItem[];
+  habitOrder: string[];
 }
 
 const DEFAULT_SETTINGS: AppSettingsData = {
@@ -195,6 +198,7 @@ const DEFAULT_SETTINGS: AppSettingsData = {
   challengesBadgesEnabled: true,
   habitCategories: [],
   habitChallenges: [],
+  habitOrder: [],
 };
 
 interface SettingsStoreState extends AppSettingsData {
@@ -228,7 +232,20 @@ function parseSettings(raw: Record<string, string>): Partial<AppSettingsData> {
   }
   if (!Array.isArray(parsed.habitCategories)) parsed.habitCategories = [];
   if (!Array.isArray(parsed.habitChallenges)) parsed.habitChallenges = [];
+  if (!Array.isArray(parsed.habitOrder)) parsed.habitOrder = [];
   return parsed as Partial<AppSettingsData>;
+}
+
+/** Shared stable sorter honoring user's custom Habit Order */
+export function sortHabitsByOrder<T extends { id: string }>(items: T[], habitOrder: string[]): T[] {
+  if (!habitOrder || habitOrder.length === 0) return items;
+  const rankMap = new Map<string, number>();
+  habitOrder.forEach((id, idx) => rankMap.set(id, idx));
+  return [...items].sort((a, b) => {
+    const rA = rankMap.has(a.id) ? rankMap.get(a.id)! : Number.MAX_SAFE_INTEGER;
+    const rB = rankMap.has(b.id) ? rankMap.get(b.id)! : Number.MAX_SAFE_INTEGER;
+    return rA - rB;
+  });
 }
 
 /**
