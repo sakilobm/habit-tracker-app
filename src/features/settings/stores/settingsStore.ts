@@ -54,6 +54,12 @@ export type StatsCardCorners = 'wrapped' | 'rounded' | 'flat';
 export type WeeklyReportMode = 'remind' | 'generate' | 'off';
 export type WeeklyReportDay = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun';
 
+export interface ConnectedAppsState {
+  healthConnect: boolean;
+  usageAccess: boolean;
+  location: boolean;
+}
+
 export interface HabitCategoryItem {
   id: string;
   name: string;
@@ -158,6 +164,14 @@ export interface AppSettingsData {
   weeklyReportDay: WeeklyReportDay;
   weeklyReportTime: string;
   weeklyReflections: Record<string, string>;
+  // Data, Security & Privacy
+  connectedApps: ConnectedAppsState;
+  biometricsEnabled: boolean;
+  appPinEnabled: boolean;
+  appPinCode: string;
+  passwordLinked: boolean;
+  shareUsageAnalytics: boolean;
+  sendCrashReports: boolean;
 }
 
 const DEFAULT_SETTINGS: AppSettingsData = {
@@ -211,6 +225,17 @@ const DEFAULT_SETTINGS: AppSettingsData = {
   weeklyReportDay: 'Sun',
   weeklyReportTime: '6:00 PM',
   weeklyReflections: {},
+  connectedApps: {
+    healthConnect: false,
+    usageAccess: false,
+    location: false,
+  },
+  biometricsEnabled: false,
+  appPinEnabled: false,
+  appPinCode: '',
+  passwordLinked: false,
+  shareUsageAnalytics: true,
+  sendCrashReports: true,
 };
 
 interface SettingsStoreState extends AppSettingsData {
@@ -247,6 +272,9 @@ function parseSettings(raw: Record<string, string>): Partial<AppSettingsData> {
   if (!Array.isArray(parsed.habitOrder)) parsed.habitOrder = [];
   if (!parsed.weeklyReflections || typeof parsed.weeklyReflections !== 'object' || Array.isArray(parsed.weeklyReflections)) {
     parsed.weeklyReflections = {};
+  }
+  if (!parsed.connectedApps || typeof parsed.connectedApps !== 'object') {
+    parsed.connectedApps = { ...DEFAULT_SETTINGS.connectedApps };
   }
   return parsed as Partial<AppSettingsData>;
 }
