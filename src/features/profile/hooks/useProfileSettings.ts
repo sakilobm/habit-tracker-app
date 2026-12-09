@@ -155,6 +155,14 @@ export function useProfileSettings() {
     if (hapticsEnabled) void Haptics.selectionAsync();
   }, [hapticsEnabled, router]);
 
+  const openSettingsRoute = useCallback(
+    (path: string) => {
+      router.push(path as any);
+      if (hapticsEnabled) void Haptics.selectionAsync();
+    },
+    [hapticsEnabled, router]
+  );
+
   const handleToggleCloudSync = useCallback(
     (nextVal: boolean) => {
       if (hapticsEnabled) void Haptics.selectionAsync();
@@ -244,6 +252,7 @@ export function useProfileSettings() {
     handleOpenHabitOrder,
     handleOpenArchived,
     handleOpenReports,
+    openSettingsRoute,
     handleToggleCloudSync,
     handleUpdateSetting,
     handleSaveProfile,

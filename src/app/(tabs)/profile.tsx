@@ -30,6 +30,7 @@ export default function ProfileScreen() {
     handleOpenHabitOrder,
     handleOpenArchived,
     handleOpenReports,
+    openSettingsRoute,
     handleToggleCloudSync,
     handleUpdateSetting,
     handleSaveProfile,
@@ -60,38 +61,38 @@ export default function ProfileScreen() {
       {
         title: 'Data & Sync',
         items: [
-          { id: 'apps', icon: 'link-outline', title: 'Connected Apps', subtitle: 'Manage health, calendar, and third-party sync', onPress: () => openSheet('connected_apps') },
+          { id: 'apps', icon: 'link-outline', title: 'Connected Apps', subtitle: 'Manage health, calendar, and third-party sync', onPress: () => openSettingsRoute('/settings/connected-apps') },
           { id: 'sync', icon: 'folder-open-outline', title: 'Cloud Sync', subtitle: settings.lastSyncedLabel, toggleValue: settings.cloudSyncEnabled, onToggleChange: handleToggleCloudSync },
-          { id: 'export', icon: 'server-outline', title: 'Import or Export Data', subtitle: 'Download or upload CSV or JSON', onPress: () => openSheet('export_data') },
+          { id: 'export', icon: 'server-outline', title: 'Import or Export Data', subtitle: 'Download or upload CSV or JSON', onPress: () => openSettingsRoute('/settings/import-export') },
         ],
       },
       {
         title: 'Privacy & Security',
         items: [
-          { id: 'lock', icon: 'lock-closed-outline', title: 'App Lock', subtitle: 'App PIN, Face ID / Fingerprint', onPress: () => openSheet('app_lock') },
-          { id: 'pass', icon: 'keypad-outline', title: 'Change Password', subtitle: 'Update your account password securely', onPress: () => openSheet('change_password') },
-          { id: 'priv', icon: 'shield-outline', title: 'Account Privacy', subtitle: 'Manage privacy and account data controls', onPress: () => openSheet('account_privacy') },
+          { id: 'lock', icon: 'lock-closed-outline', title: 'App Lock', subtitle: 'App PIN, Face ID / Fingerprint', onPress: () => openSettingsRoute('/settings/app-lock') },
+          { id: 'pass', icon: 'keypad-outline', title: 'Set Password', subtitle: 'Update your account password securely', onPress: () => openSettingsRoute('/settings/set-password') },
+          { id: 'priv', icon: 'shield-outline', title: 'Account Privacy', subtitle: 'Manage privacy and account data controls', onPress: () => openSettingsRoute('/settings/account-privacy') },
         ],
       },
       {
         title: 'Support',
         items: [
-          { id: 'faq', icon: 'help-circle-outline', title: 'Help & FAQ', onPress: () => openSheet('help_faq') },
+          { id: 'faq', icon: 'help-circle-outline', title: 'Help & FAQ', onPress: () => openSettingsRoute('/settings/help-center') },
           { id: 'contact', icon: 'mail-outline', title: 'Contact Support', onPress: () => openSheet('contact_support') },
-          { id: 'feedback', icon: 'chatbox-ellipses-outline', title: 'Send Feedback', onPress: () => openSheet('send_feedback') },
+          { id: 'feedback', icon: 'chatbox-ellipses-outline', title: 'Send Feedback', onPress: () => openSettingsRoute('/settings/feedback') },
           { id: 'rate', icon: 'star-outline', title: 'Rate Routinr', onPress: () => openSheet('rate_app') },
         ],
       },
       {
         title: 'About',
         items: [
-          { id: 'about', icon: 'information-circle-outline', title: 'About Routinr', onPress: () => openSheet('about') },
+          { id: 'about', icon: 'information-circle-outline', title: 'About Routinr', onPress: () => openSettingsRoute('/settings/about') },
           { id: 'terms', icon: 'document-outline', title: 'Terms & Conditions', onPress: () => openSheet('terms') },
           { id: 'policy', icon: 'shield-checkmark-outline', title: 'Privacy Policy', onPress: () => openSheet('privacy_policy') },
         ],
       },
     ],
-    [settings.language, settings.lastSyncedLabel, settings.cloudSyncEnabled, openSheet, handleOpenEditProfile, handleOpenPreferences, handleOpenLanguage, handleOpenReminders, handleOpenCategories, handleOpenChallenges, handleOpenHabitOrder, handleOpenArchived, handleOpenReports, handleToggleCloudSync]
+    [settings.language, settings.lastSyncedLabel, settings.cloudSyncEnabled, openSheet, openSettingsRoute, handleOpenEditProfile, handleOpenPreferences, handleOpenLanguage, handleOpenReminders, handleOpenCategories, handleOpenChallenges, handleOpenHabitOrder, handleOpenArchived, handleOpenReports, handleToggleCloudSync]
   );
 
   const bottomPadding = Math.max(insets.bottom, 16) + 112;

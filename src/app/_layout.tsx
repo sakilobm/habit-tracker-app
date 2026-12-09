@@ -45,6 +45,14 @@ export default function RootLayout() {
         <Stack.Screen name="settings/habit-reports" options={{ headerShown: false }} />
         <Stack.Screen name="settings/weekly-report" options={{ headerShown: false }} />
         <Stack.Screen name="settings/report-detail" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/connected-apps" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/import-export" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/app-lock" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/set-password" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/account-privacy" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/help-center" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/about" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/feedback" options={{ headerShown: false }} />
       </Stack>
     </GestureHandlerRootView>
   );
