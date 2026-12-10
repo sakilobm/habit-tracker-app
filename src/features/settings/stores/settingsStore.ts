@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { initializeDatabase } from '../../../services/db/database';
 import { settingsRepository } from '../../../services/db/settingsRepository';
+import { APP_FONT_IDS, AppFontId } from '../../../theme/typography';
 
 export type ColorMode = 'light' | 'dark' | 'system';
 export type AccentColorKey = 'purple' | 'teal' | 'coral' | 'amber' | 'pink' | 'blue';
@@ -116,6 +117,7 @@ export interface AppSettingsData {
   // Appearance
   colorMode: ColorMode;
   accentColor: AccentColorKey;
+  appFont: AppFontId;
   backgroundPattern: BackgroundPatternType;
   cornerRadiusLevel: number; // 0..6 (3 = Smooth)
   // Home screen
@@ -183,6 +185,7 @@ const DEFAULT_SETTINGS: AppSettingsData = {
   photoUri: '',
   colorMode: 'light',
   accentColor: 'purple',
+  appFont: 'plus_jakarta',
   backgroundPattern: 'lines',
   cornerRadiusLevel: 3,
   cardStyle: 'classic',
@@ -275,6 +278,9 @@ function parseSettings(raw: Record<string, string>): Partial<AppSettingsData> {
   }
   if (!parsed.connectedApps || typeof parsed.connectedApps !== 'object') {
     parsed.connectedApps = { ...DEFAULT_SETTINGS.connectedApps };
+  }
+  if (typeof parsed.appFont !== 'string' || !APP_FONT_IDS.has(parsed.appFont)) {
+    parsed.appFont = DEFAULT_SETTINGS.appFont;
   }
   return parsed as Partial<AppSettingsData>;
 }

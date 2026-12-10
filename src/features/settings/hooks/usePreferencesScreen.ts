@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
+import { AppFontId, FONT_FAMILIES } from '../../../theme/typography';
 import {
   useSettingsStore,
   ACCENT_PALETTES,
@@ -43,6 +44,7 @@ export function usePreferencesScreen() {
 
   const colorMode = useSettingsStore((s) => s.colorMode);
   const accentColor = useSettingsStore((s) => s.accentColor);
+  const appFont = useSettingsStore((s) => s.appFont);
   const backgroundPattern = useSettingsStore((s) => s.backgroundPattern);
   const cornerRadiusLevel = useSettingsStore((s) => s.cornerRadiusLevel);
   const cardStyle = useSettingsStore((s) => s.cardStyle);
@@ -65,6 +67,7 @@ export function usePreferencesScreen() {
     () => ({
       colorMode,
       accentColor,
+      appFont,
       backgroundPattern,
       cornerRadiusLevel,
       cardStyle,
@@ -85,6 +88,7 @@ export function usePreferencesScreen() {
     [
       colorMode,
       accentColor,
+      appFont,
       backgroundPattern,
       cornerRadiusLevel,
       cardStyle,
@@ -115,6 +119,11 @@ export function usePreferencesScreen() {
 
   const openStyle = useCallback(() => {
     router.push('/settings/style');
+    buzz();
+  }, [router, buzz]);
+
+  const openFont = useCallback(() => {
+    router.push('/settings/font');
     buzz();
   }, [router, buzz]);
 
@@ -204,6 +213,14 @@ export function usePreferencesScreen() {
     [buzz]
   );
 
+  const selectAppFont = useCallback(
+    (val: AppFontId) => {
+      buzz();
+      useSettingsStore.getState().updateSetting('appFont', val);
+    },
+    [buzz]
+  );
+
   const updateCalendarHoursRange = useCallback(
     (startHour: number, endHour: number) => {
       buzz();
@@ -267,6 +284,11 @@ export function usePreferencesScreen() {
     return `${patternLabel} · ${radiusLabel} corners`;
   }, [backgroundPattern, cornerRadiusLevel]);
 
+  const fontSummary = useMemo(
+    () => FONT_FAMILIES[appFont]?.label ?? 'Plus Jakarta Sans',
+    [appFont]
+  );
+
   const cardStyleLabel = useMemo(
     () => CARD_STYLE_PRESETS.find((p) => p.id === cardStyle)?.title ?? 'Classic',
     [cardStyle]
@@ -302,6 +324,7 @@ export function usePreferencesScreen() {
     activeSheet,
     colorsSummary,
     styleSummary,
+    fontSummary,
     cardStyleLabel,
     headerCollapseLabel: cap(headerCollapse),
     navBarStyleLabel,
@@ -311,6 +334,7 @@ export function usePreferencesScreen() {
     statsCardSummary,
     openColors,
     openStyle,
+    openFont,
     openCalendarHours,
     openStatsCard,
     openSheet,
@@ -328,5 +352,6 @@ export function usePreferencesScreen() {
     selectAccentColor,
     selectBackgroundPattern,
     selectCornerRadiusLevel,
+    selectAppFont,
   };
 }

@@ -17,6 +17,7 @@ export default function PreferencesScreen() {
     activeSheet,
     colorsSummary,
     styleSummary,
+    fontSummary,
     cardStyleLabel,
     headerCollapseLabel,
     navBarStyleLabel,
@@ -26,6 +27,7 @@ export default function PreferencesScreen() {
     statsCardSummary,
     openColors,
     openStyle,
+    openFont,
     openCalendarHours,
     openStatsCard,
     openSheet,
@@ -44,8 +46,9 @@ export default function PreferencesScreen() {
     () => [
       { id: 'colors', icon: 'color-palette-outline', title: 'Colors', subtitle: colorsSummary, onPress: openColors },
       { id: 'style', icon: 'scan-outline', title: 'Style', subtitle: styleSummary, onPress: openStyle },
+      { id: 'font', icon: 'text-outline', title: 'Font', subtitle: fontSummary, rightAccessory: 'pill', pillText: fontSummary, onPress: openFont },
     ],
-    [colorsSummary, styleSummary, openColors, openStyle]
+    [colorsSummary, styleSummary, fontSummary, openColors, openStyle, openFont]
   );
 
   const homeRows = useMemo<PreferenceRowItem[]>(
