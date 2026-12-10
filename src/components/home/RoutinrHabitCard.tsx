@@ -1,5 +1,6 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useContext } from 'react';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { Text } from '../common/ThemedText';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { HabitWithStatus } from '../../types/habit';
@@ -10,6 +11,8 @@ import {
   CORNER_RADIUS_VALUES,
   useSettingsStore,
 } from '../../features/settings/stores/settingsStore';
+import { resolveFontStyle } from '../../theme/typography';
+import { AppFontContext } from '../common/ThemedText';
 
 interface RoutinrHabitCardProps {
   habit: HabitWithStatus;
@@ -30,6 +33,7 @@ export const RoutinrHabitCard: React.FC<RoutinrHabitCardProps> = React.memo(({
   const showDescriptions = useSettingsStore((s) => s.showDescriptions);
   const cornerRadiusLevel = useSettingsStore((s) => s.cornerRadiusLevel);
   const cardStyle = useSettingsStore((s) => s.cardStyle);
+  const appFont = useContext(AppFontContext);
   const accent = ACCENT_PALETTES[useSettingsStore((s) => s.accentColor)];
   const cardRadius = CORNER_RADIUS_VALUES[cornerRadiusLevel] ?? 22;
   const presetSurface = getCardPresetAppearance(cardStyle, accent);
@@ -87,7 +91,7 @@ export const RoutinrHabitCard: React.FC<RoutinrHabitCardProps> = React.memo(({
           <Animated.Text
             entering={FadeIn.duration(150)}
             exiting={FadeOut.duration(110)}
-            style={styles.descText}
+            style={resolveFontStyle(appFont, styles.descText)}
             numberOfLines={1}
           >
             {habit.description}

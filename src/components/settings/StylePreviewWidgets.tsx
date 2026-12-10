@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, PanResponder, ViewStyle } from 'react-native';
+import { View, StyleSheet, Pressable, PanResponder, ViewStyle } from 'react-native';
+import { Text } from '../common/ThemedText';
 import Animated, {
   AnimatedStyle,
   SharedValue,

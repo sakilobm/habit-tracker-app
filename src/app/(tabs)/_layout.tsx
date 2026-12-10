@@ -19,6 +19,7 @@ export default function TabLayout() {
         )}
         screenOptions={{
           headerShown: false,
+          freezeOnBlur: true,
         }}
       >
         <Tabs.Screen name="index" options={{ title: 'Home' }} />

@@ -1,14 +1,13 @@
 import React from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Pressable,
-  TextInput,
   Modal,
   ScrollView,
   Linking,
 } from 'react-native';
+import { Text, TextInput } from '../common/ThemedText';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { APP_INFO } from '../../constants/appConfig';

@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView } from 'react-native';
+import { View, StyleSheet, Modal, TouchableOpacity, ScrollView } from 'react-native';
+import { Text } from '../common/ThemedText';
 import { Ionicons } from '@expo/vector-icons';
 import { HabitWithStatus } from '../../types/habit';
 import { useHabitActionSheet } from '../../features/habits/hooks/useHabitActionSheet';

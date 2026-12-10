@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { Text } from '../common/ThemedText';
 import Svg, { Circle, Text as SvgText } from 'react-native-svg';
 
 interface DottedFanArcProps {

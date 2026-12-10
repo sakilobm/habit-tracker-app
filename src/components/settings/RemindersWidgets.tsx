@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, Switch, Modal, ScrollView } from 'react-native';
+import { View, StyleSheet, Pressable, Switch, Modal, ScrollView } from 'react-native';
+import { Text } from '../common/ThemedText';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { ACCENT_PALETTES, AccentColorKey } from '../../features/settings/stores/settingsStore';

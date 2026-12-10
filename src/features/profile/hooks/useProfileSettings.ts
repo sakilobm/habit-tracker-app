@@ -2,7 +2,7 @@ import { useState, useCallback, useMemo, useEffect } from 'react';
 import { Share } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { APP_INFO } from '../../../constants/appConfig';
+import { APP_INFO, openSupportEmail } from '../../../constants/appConfig';
 import { useHabitStore } from '../../habits/stores/habitStore';
 import { useSettingsStore } from '../../settings/stores/settingsStore';
 import { habitRepository } from '../../../services/db/habitRepository';
@@ -164,6 +164,11 @@ export function useProfileSettings() {
     [hapticsEnabled, router]
   );
 
+  const handleContactSupport = useCallback(() => {
+    if (hapticsEnabled) void Haptics.selectionAsync();
+    openSupportEmail('Support');
+  }, [hapticsEnabled]);
+
   const handleToggleCloudSync = useCallback(
     (nextVal: boolean) => {
       if (hapticsEnabled) void Haptics.selectionAsync();
@@ -254,6 +259,7 @@ export function useProfileSettings() {
     handleOpenArchived,
     handleOpenReports,
     openSettingsRoute,
+    handleContactSupport,
     handleToggleCloudSync,
     handleUpdateSetting,
     handleSaveProfile,

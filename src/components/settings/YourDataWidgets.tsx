@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, TextInput, ScrollView } from 'react-native';
+import { View, StyleSheet, Pressable, ScrollView, useWindowDimensions } from 'react-native';
+import { Text, TextInput } from '../common/ThemedText';
 import { Ionicons } from '@expo/vector-icons';
+import Svg, { Path } from 'react-native-svg';
 import { ACCENT_PALETTES, AccentColorKey } from '../../features/settings/stores/settingsStore';
 import {
   DataTableTab,
@@ -115,6 +117,54 @@ const TAB_ITEMS: { key: DataTableTab; label: string }[] = [
   { key: 'history', label: 'History' },
 ];
 
+/** Vector Chrome/folder tab backdrop with slanted shoulders and concave bottom fillets */
+const FolderTabBackdrop: React.FC<{
+  width: number;
+  height: number;
+  isFirst: boolean;
+  active: boolean;
+}> = React.memo(({ width, height, isFirst, active }) => {
+  const fL = isFirst ? 0 : 10;
+  const fR = 10;
+  const slant = 5;
+  const r = 10;
+  const svgW = width + fL + fR;
+  const H = height;
+
+  const leftContour = isFirst
+    ? `M 0 ${H} L 0 ${r} Q 0 0 ${r} 0`
+    : `M 0 ${H} C ${fL * 0.55} ${H} ${fL * 0.85} ${H - 5} ${fL + 1} ${H - 13} L ${fL + slant} ${r} Q ${fL + slant + 1} 0 ${fL + slant + r} 0`;
+
+  const rightX = fL + width - slant;
+  const topAndRight =
+    `L ${rightX - r} 0 Q ${rightX} 0 ${rightX + 1} ${r}` +
+    ` L ${fL + width - 1} ${H - 13} C ${fL + width + 1} ${H - 5} ${svgW - fR * 0.45} ${H} ${svgW} ${H}`;
+
+  const strokePath = `${leftContour} ${topAndRight}`;
+  const fillBottom = active ? H + 3 : H;
+  const fillPath = `${strokePath} L ${svgW} ${fillBottom} L 0 ${fillBottom} Z`;
+
+  return (
+    <Svg
+      width={svgW}
+      height={fillBottom}
+      style={{ position: 'absolute', left: -fL, bottom: active ? -3 : 0 }}
+      pointerEvents="none"
+    >
+      <Path d={fillPath} fill={active ? '#FFFFFF' : '#EFF1F7'} />
+      <Path d={strokePath} stroke="#E4E7F0" strokeWidth={1.1} fill="none" />
+      {!active && (
+        <Path
+          d={`M 0 ${H - 0.5} L ${svgW} ${H - 0.5}`}
+          stroke="#ECEFF6"
+          strokeWidth={1}
+          fill="none"
+        />
+      )}
+    </Svg>
+  );
+});
+
 export const YourDataTableExplorer: React.FC<{
   accentColor: AccentColorKey;
   activeTab: DataTableTab;
@@ -154,8 +204,11 @@ export const YourDataTableExplorer: React.FC<{
   onNext,
 }) => {
   const accent = ACCENT_PALETTES[accentColor];
+  const { width: windowWidth } = useWindowDimensions();
   const [pageMenuOpen, setPageMenuOpen] = useState(false);
 
+  const tableCardWidth = Math.max(280, windowWidth - 32);
+  const tabWidth = Math.floor((tableCardWidth - 26) / 4);
   const col1Width = activeTab === 'logs' ? 114 : 172;
   const col2Width = activeTab === 'logs' ? 156 : 112;
   const col3Width = activeTab === 'notes' ? 210 : 114;
@@ -163,8 +216,9 @@ export const YourDataTableExplorer: React.FC<{
   return (
     <View style={styles.explorerWrap}>
       <View style={styles.folderTabsRow}>
-        {TAB_ITEMS.map((tab) => {
+        {TAB_ITEMS.map((tab, idx) => {
           const active = activeTab === tab.key;
+          const tabHeight = active ? 42 : 39;
           return (
             <Pressable
               key={tab.key}
@@ -172,8 +226,21 @@ export const YourDataTableExplorer: React.FC<{
                 setPageMenuOpen(false);
                 onSelectTab(tab.key);
               }}
-              style={[styles.folderTab, active && styles.folderTabActive]}
+              style={[
+                styles.folderTabHit,
+                {
+                  width: tabWidth,
+                  height: tabHeight,
+                  zIndex: active ? 20 : 10 - idx,
+                },
+              ]}
             >
+              <FolderTabBackdrop
+                width={tabWidth}
+                height={tabHeight}
+                isFirst={idx === 0}
+                active={active}
+              />
               <Ionicons
                 name="grid-outline"
                 size={14}
@@ -192,7 +259,12 @@ export const YourDataTableExplorer: React.FC<{
         })}
       </View>
 
-      <View style={styles.tableCard}>
+      <View
+        style={[
+          styles.tableCard,
+          activeTab === 'habits' && { borderTopLeftRadius: 0 },
+        ]}
+      >
         <View style={styles.tableSearchRow}>
           <Ionicons name="search-outline" size={18} color="#94A3B8" />
           <TextInput
@@ -435,40 +507,26 @@ const styles = StyleSheet.create({
   folderTabsRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 3,
     marginBottom: -1,
-    zIndex: 2,
+    zIndex: 10,
   },
-  folderTab: {
-    flex: 1,
+  folderTabHit: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingVertical: 9,
-    backgroundColor: '#EDEFF5',
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: '#E5E8F0',
-    borderTopLeftRadius: 13,
-    borderTopRightRadius: 13,
+    position: 'relative',
   },
-  folderTabActive: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#ECEFF6',
-    paddingVertical: 11,
-    borderTopLeftRadius: 15,
-    borderTopRightRadius: 15,
-  },
-  folderTabTxt: { fontSize: 13, fontWeight: '500', color: '#64748B' },
+  folderTabTxt: { fontSize: 13.5, fontWeight: '500', color: '#475569' },
   folderTabTxtActive: { fontWeight: '700', color: '#0F172A' },
   tableCard: {
     backgroundColor: '#FFFFFF',
     borderBottomLeftRadius: 20,
     borderBottomRightRadius: 20,
-    borderTopRightRadius: 14,
+    borderTopRightRadius: 18,
+    borderTopLeftRadius: 4,
     borderWidth: 1,
-    borderColor: '#ECEFF6',
+    borderColor: '#E4E7F0',
     zIndex: 1,
   },
   tableSearchRow: {

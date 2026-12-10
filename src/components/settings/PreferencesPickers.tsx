@@ -1,5 +1,6 @@
 import React, { useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, ScrollView, FlatList, Dimensions } from 'react-native';
+import { View, StyleSheet, Modal, Pressable, ScrollView, FlatList, Dimensions } from 'react-native';
+import { Text } from '../common/ThemedText';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import {

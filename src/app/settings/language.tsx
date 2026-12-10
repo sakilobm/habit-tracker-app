@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { View, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { Text } from '../../components/common/ThemedText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SettingsHeader } from '../../components/settings/SettingsHeader';
 import { LanguageListCard, LanguageSearchBar } from '../../components/settings/LanguageWidgets';

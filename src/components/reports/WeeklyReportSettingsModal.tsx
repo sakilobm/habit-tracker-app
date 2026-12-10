@@ -1,13 +1,13 @@
 import React, { useEffect } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Pressable,
   Modal,
   ScrollView,
   Dimensions,
 } from 'react-native';
+import { Text } from '../common/ThemedText';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,

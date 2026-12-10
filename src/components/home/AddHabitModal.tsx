@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Modal, TextInput, TouchableOpacity, ScrollView } from 'react-native';
+import { View, StyleSheet, Modal, TouchableOpacity, ScrollView } from 'react-native';
+import { Text, TextInput } from '../common/ThemedText';
 import { Ionicons } from '@expo/vector-icons';
 import { useHabitStore } from '../../features/habits/stores/habitStore';
 import * as Haptics from 'expo-haptics';

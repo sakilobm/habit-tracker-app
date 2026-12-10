@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { Text } from '../common/ThemedText';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, Pattern, Line, Rect, Path } from 'react-native-svg';
 import { ACCENT_PALETTES, useSettingsStore } from '../../features/settings/stores/settingsStore';

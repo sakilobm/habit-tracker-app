@@ -1,16 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Pressable,
   Modal,
   FlatList,
   ScrollView,
-  TextInput,
   Dimensions,
   useWindowDimensions,
 } from 'react-native';
+import { Text, TextInput } from '../common/ThemedText';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useKeyboardHeight } from '../../features/settings/hooks/useKeyboardHeight';

@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
+import { View, StyleSheet, Pressable } from 'react-native';
+import { Text, TextInput } from '../common/ThemedText';
 import { Ionicons } from '@expo/vector-icons';
 import { ACCENT_PALETTES, AccentColorKey } from '../../features/settings/stores/settingsStore';
 import {

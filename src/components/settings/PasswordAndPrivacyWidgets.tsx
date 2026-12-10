@@ -1,13 +1,12 @@
 import React from 'react';
 import {
   View,
-  Text,
   StyleSheet,
-  TextInput,
   Pressable,
   Switch,
   Modal,
 } from 'react-native';
+import { Text, TextInput } from '../common/ThemedText';
 import { Ionicons } from '@expo/vector-icons';
 import { APP_INFO } from '../../constants/appConfig';
 import { ACCENT_PALETTES, AccentColorKey } from '../../features/settings/stores/settingsStore';

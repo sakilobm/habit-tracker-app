@@ -1,5 +1,6 @@
-import React, { useMemo, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Pressable, useWindowDimensions } from 'react-native';
+import React, { useMemo, useEffect, useCallback, useContext } from 'react';
+import { View, StyleSheet, TouchableOpacity, Pressable, useWindowDimensions } from 'react-native';
+import { Text } from '../common/ThemedText';
 import Animated, {
   SharedValue,
   useAnimatedStyle,
@@ -18,6 +19,8 @@ import { HabitLayoutMode } from '../../types/habit';
 import { format, startOfWeek, addDays } from 'date-fns';
 import { ACCENT_PALETTES, useSettingsStore } from '../../features/settings/stores/settingsStore';
 import { WEEK_STARTS_ON_MAP } from '../../features/settings/constants/preferenceOptions';
+import { resolveFontStyle } from '../../theme/typography';
+import { AppFontContext } from '../common/ThemedText';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -92,6 +95,7 @@ export const HomeHeaderWithCalendar: React.FC<HomeHeaderWithCalendarProps> = Rea
   const { width } = useWindowDimensions();
   const fullName = useSettingsStore((s) => s.fullName);
   const accent = ACCENT_PALETTES[useSettingsStore((s) => s.accentColor)];
+  const appFont = useContext(AppFontContext);
   const firstDayOfWeek = useSettingsStore((s) => s.firstDayOfWeek);
   const headerCollapse = useSettingsStore((s) => s.headerCollapse);
   const FULL_W = Math.ceil(width) + 2;
@@ -323,7 +327,7 @@ export const HomeHeaderWithCalendar: React.FC<HomeHeaderWithCalendarProps> = Rea
               <Ionicons name="person" size={18} color="#FFFFFF" />
             </View>
           </View>
-          <Animated.Text style={[styles.profileName, nameAnimatedStyle]} numberOfLines={1}>
+          <Animated.Text style={[resolveFontStyle(appFont, styles.profileName), nameAnimatedStyle]} numberOfLines={1}>
             {fullName}
           </Animated.Text>
         </TouchableOpacity>

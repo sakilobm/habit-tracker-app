@@ -16,6 +16,11 @@
   - [1.5 Complete Step-by-Step Drag Lifecycle](#15-complete-step-by-step-drag-lifecycle)
   - [1.6 Why We Snapshot Order in `useHabitOrderScreen`](#16-why-we-snapshot-order-in-usehabitorderscreen)
   - [1.7 Source File Map](#17-source-file-map)
+- [Module 2: Vector Chrome Folder Tabs (`Your data`)](#module-2-vector-chrome-folder-tabs-your-data)
+  - [2.1 Why Normal Border-Radius Isn't Enough (Convex vs. Concave)](#21-why-normal-border-radius-isnt-enough-convex-vs-concave)
+  - [2.2 SVG Path Commands Used (`M`, `L`, `Q`, `C`, `Z`)](#22-svg-path-commands-used-m-l-q-c-z)
+  - [2.3 Geometry & Seamless Card Merge Tricks](#23-geometry--seamless-card-merge-tricks)
+  - [2.4 Beginner-to-Intermediate Glossary (Module 2)](#24-beginner-to-intermediate-glossary-module-2)
 
 ---
 
@@ -181,3 +186,63 @@ if (!initialOrderedRef.current || initialOrderedRef.current.length !== habits.le
 | Headless Hook | [src/features/settings/hooks/useHabitOrderScreen.ts](file:///c:/Users/sowbh/Desktop/habit-tracker/src/features/settings/hooks/useHabitOrderScreen.ts) | Snapshots active habits, triggers Expo Haptics, converts `slotOfIndex` to ordered IDs, persists via `settingsStore`. |
 | UI-Thread Engine | [src/components/settings/HabitOrderWidgets.tsx](file:///c:/Users/sowbh/Desktop/habit-tracker/src/components/settings/HabitOrderWidgets.tsx) | `HabitOrderDraggableList` + `DraggableOrderCard` worklets, gestures, slot math, floating shadow styles. |
 | Store & Home Sync | [src/features/settings/stores/settingsStore.ts](file:///c:/Users/sowbh/Desktop/habit-tracker/src/features/settings/stores/settingsStore.ts) & [src/features/habits/hooks/useHomeHabits.ts](file:///c:/Users/sowbh/Desktop/habit-tracker/src/features/habits/hooks/useHomeHabits.ts) | Persists `habitOrder: string[]` in SQLite and applies `sortHabitsByOrder()` live on Home. |
+
+---
+
+## Module 2: Vector Chrome Folder Tabs (`Your data`)
+
+### 2.1 Why Normal Border-Radius Isn't Enough (Convex vs. Concave)
+
+Standard React Native `<View>` styles (`borderTopLeftRadius`, `borderTopRightRadius`) can only draw **convex** (outward-bulging) corners on a rectangle. Look at browser tabs (`Habits` / `Logs` / `Notes` / `History` in `Your data`):
+1. The **top corners** curve inward softly (**convex**).
+2. The **side walls** slant slightly outward like a trapezoid.
+3. The **bottom feet** flare outward horizontally with a smooth **concave fillet** (an inverted S-curve melting into the white card underneath).
+4. The **active tab** blends into the card below with **no separating border line**, while **inactive tabs** keep a hairline seam.
+
+To render crisp concave curves at any screen width without pixelation, `FolderTabBackdrop` in [YourDataWidgets.tsx](file:///c:/Users/sowbh/Desktop/habit-tracker/src/components/settings/YourDataWidgets.tsx#L120-L165) draws each tab using a single `react-native-svg` `<Path>`.
+
+---
+
+### 2.2 SVG Path Commands Used (`M`, `L`, `Q`, `C`, `Z`)
+
+| Command | Name | Role in `FolderTabBackdrop` |
+| :--- | :--- | :--- |
+| `M x y` | **Move To** | Places the virtual pen at `(0, H)` on the bottom-left foot without drawing. |
+| `C c1x c1y c2x c2y x y` | **Cubic Bézier Curve** | Draws the smooth **concave S-curve bottom fillet** from the horizontal baseline into the slanted sidewall. |
+| `L x y` | **Line To** | Draws straight segments for the slanted trapezoid walls and flat top bar. |
+| `Q cx cy x y` | **Quadratic Bézier Curve** | Rounds the top-left and top-right shoulders (`r = 10`). |
+| `Z` | **Close Path** | Connects back to the start coordinate so `fill` fills the whole interior shape cleanly. |
+
+---
+
+### 2.3 Geometry & Seamless Card Merge Tricks
+
+```text
+  Active Tab (H = 42, zIndex = 20)
+         slant=5   topR=10
+            ________
+           /  Logs  \        <-- Convex top corners (Q)
+          /          \
+   ______/            \______  <-- Concave bottom fillets (C), flare = 10px
+   |<-- No bottom stroke line; fills +3px down over tableCard top border! -->|
+```
+
+Four coordinated layout tricks create the real browser-tab effect:
+1. **Oversized SVG Overlay (`left: -fL`):** Each `<Pressable>` hit slot is `tabWidth` wide, while its `<Svg>` backdrop is `tabWidth + fL + fR` wide (`fL = 0` on `Habits`, `fL = 10` on other tabs; `fR = 10`). Positioning the SVG with `left: -fL` lets the curved concave feet extend past the button box and overlap adjacent tabs.
+2. **Flush First-Tab Left Wall (`isFirst`):** When `idx === 0` (`Habits`), `fL` is `0` so its left edge drops straight down to `x = 0`, staying aligned with the left border of `tableCard`.
+3. **Separate `strokePath` vs `fillPath`:**
+   - `strokePath` only traces the **left flare -> top -> right flare** perimeter (leaving the bottom open).
+   - Inactive tabs add a crisp `#ECEFF6` baseline `<Path>` along `y = H - 0.5`.
+   - The **active** tab omits that bottom line, sets `fillBottom = H + 3` (`bottom: -3`), and fills `#FFFFFF` right down across `tableCard`'s `1px` top border (`marginBottom: -1`).
+4. **Z-Index Priority (`active ? 20 : 10 - idx`):** Putting `zIndex: 20` on the active tab ensures it paints **above** both neighbor tabs (`10 - idx`) and the `tableCard` border (`zIndex: 1`), creating a single continuous white surface.
+
+---
+
+### 2.4 Beginner-to-Intermediate Glossary (Module 2)
+
+| Term | Plain Meaning |
+| :--- | :--- |
+| **Convex vs. Concave Fillet** | Convex curves bulge outward (normal `borderRadius`); concave curves scoop inward smoothly like the base of a Chrome tab. |
+| **Bézier Curve (`Q` / `C`)** | Mathematical curve defined by endpoints plus 1 (`Q`) or 2 (`C`) invisible handle coordinates that pull the line into a smooth bend. |
+| **Stacking Context (`zIndex`)** | Paint priority rules deciding which overlapping view sits on top when margins/positions overlap. |
+| **`pointerEvents="none"`** | Prevents decorative background `<Svg>` layers from intercepting or blocking finger taps intended for the `<Pressable>`. |

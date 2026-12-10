@@ -32,6 +32,7 @@ export default function ProfileScreen() {
     handleOpenArchived,
     handleOpenReports,
     openSettingsRoute,
+    handleContactSupport,
     handleToggleCloudSync,
     handleUpdateSetting,
     handleSaveProfile,
@@ -79,7 +80,7 @@ export default function ProfileScreen() {
         title: 'Support',
         items: [
           { id: 'faq', icon: 'help-circle-outline', title: 'Help & FAQ', onPress: () => openSettingsRoute('/settings/help-center') },
-          { id: 'contact', icon: 'mail-outline', title: 'Contact Support', onPress: () => openSheet('contact_support') },
+          { id: 'contact', icon: 'mail-outline', title: 'Contact Support', onPress: handleContactSupport },
           { id: 'feedback', icon: 'chatbox-ellipses-outline', title: 'Send Feedback', onPress: () => openSettingsRoute('/settings/feedback') },
           { id: 'rate', icon: 'star-outline', title: `Rate ${APP_INFO.name}`, onPress: () => openSheet('rate_app') },
         ],
@@ -88,12 +89,12 @@ export default function ProfileScreen() {
         title: 'About',
         items: [
           { id: 'about', icon: 'information-circle-outline', title: `About ${APP_INFO.name}`, onPress: () => openSettingsRoute('/settings/about') },
-          { id: 'terms', icon: 'document-outline', title: 'Terms & Conditions', onPress: () => openSheet('terms') },
-          { id: 'policy', icon: 'shield-checkmark-outline', title: 'Privacy Policy', onPress: () => openSheet('privacy_policy') },
+          { id: 'terms', icon: 'document-outline', title: 'Terms & Conditions', onPress: () => openSettingsRoute('/settings/terms') },
+          { id: 'policy', icon: 'shield-checkmark-outline', title: 'Privacy Policy', onPress: () => openSettingsRoute('/settings/privacy-policy') },
         ],
       },
     ],
-    [settings.language, settings.lastSyncedLabel, settings.cloudSyncEnabled, openSheet, openSettingsRoute, handleOpenEditProfile, handleOpenPreferences, handleOpenLanguage, handleOpenReminders, handleOpenCategories, handleOpenChallenges, handleOpenHabitOrder, handleOpenArchived, handleOpenReports, handleToggleCloudSync]
+    [settings.language, settings.lastSyncedLabel, settings.cloudSyncEnabled, openSheet, openSettingsRoute, handleContactSupport, handleOpenEditProfile, handleOpenPreferences, handleOpenLanguage, handleOpenReminders, handleOpenCategories, handleOpenChallenges, handleOpenHabitOrder, handleOpenArchived, handleOpenReports, handleToggleCloudSync]
   );
 
   const bottomPadding = Math.max(insets.bottom, 16) + 112;

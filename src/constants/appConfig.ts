@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import versionInfo from '../../version.json';
 
@@ -56,3 +57,13 @@ export const APP_INFO: AppConfig = {
     },
   ],
 };
+
+/** Opens user's email client prefilled with app support email, subject, and version info */
+export function openSupportEmail(subjectSuffix = 'Support', bodyNote?: string): void {
+  const subject = encodeURIComponent(`${APP_INFO.name} — ${subjectSuffix}`);
+  const defaultBody = `\n\n---\nApp: ${APP_INFO.name} v${APP_INFO.version}`;
+  const body = encodeURIComponent(bodyNote ? `${bodyNote}${defaultBody}` : defaultBody);
+  void Linking.openURL(`mailto:${APP_INFO.supportEmail}?subject=${subject}&body=${body}`).catch(
+    () => {}
+  );
+}

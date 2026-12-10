@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { Text } from '../common/ThemedText';
 import { HabitWithStatus } from '../../types/habit';
 import { HabitDayCellStatus, HabitMatrixRow } from '../../features/stats/hooks/useProgressStats';
 import { BeautifulHabitIcon } from '../home/BeautifulHabitIcon';

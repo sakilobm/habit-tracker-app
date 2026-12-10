@@ -42,9 +42,17 @@ export function useAboutScreen() {
   const openInfoSheet = useCallback(
     (sheet: AboutSheetType) => {
       buzz();
+      if (sheet === 'privacy') {
+        router.push('/settings/privacy-policy');
+        return;
+      }
+      if (sheet === 'terms') {
+        router.push('/settings/terms');
+        return;
+      }
       setActiveSheet(sheet);
     },
-    [buzz]
+    [buzz, router]
   );
 
   const closeInfoSheet = useCallback(() => {
