@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View, StyleSheet, ScrollView } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { APP_INFO } from '../../constants/appConfig';
 import { ProfileHero } from '../../components/profile/ProfileHero';
 import { UpgradeProCard } from '../../components/profile/UpgradeProCard';
 import { SettingsSectionCard, SignOutCard, SettingsRowConfig } from '../../components/profile/SettingsSectionCard';
@@ -80,13 +81,13 @@ export default function ProfileScreen() {
           { id: 'faq', icon: 'help-circle-outline', title: 'Help & FAQ', onPress: () => openSettingsRoute('/settings/help-center') },
           { id: 'contact', icon: 'mail-outline', title: 'Contact Support', onPress: () => openSheet('contact_support') },
           { id: 'feedback', icon: 'chatbox-ellipses-outline', title: 'Send Feedback', onPress: () => openSettingsRoute('/settings/feedback') },
-          { id: 'rate', icon: 'star-outline', title: 'Rate Routinr', onPress: () => openSheet('rate_app') },
+          { id: 'rate', icon: 'star-outline', title: `Rate ${APP_INFO.name}`, onPress: () => openSheet('rate_app') },
         ],
       },
       {
         title: 'About',
         items: [
-          { id: 'about', icon: 'information-circle-outline', title: 'About Routinr', onPress: () => openSettingsRoute('/settings/about') },
+          { id: 'about', icon: 'information-circle-outline', title: `About ${APP_INFO.name}`, onPress: () => openSettingsRoute('/settings/about') },
           { id: 'terms', icon: 'document-outline', title: 'Terms & Conditions', onPress: () => openSheet('terms') },
           { id: 'policy', icon: 'shield-checkmark-outline', title: 'Privacy Policy', onPress: () => openSheet('privacy_policy') },
         ],

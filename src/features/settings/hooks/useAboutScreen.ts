@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Share } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { APP_INFO } from '../../../constants/appConfig';
 import { useSettingsStore } from '../stores/settingsStore';
 
 export type AboutSheetType = null | 'rate' | 'licenses' | 'website' | 'privacy' | 'terms';
@@ -25,8 +26,8 @@ export function useAboutScreen() {
     buzz();
     try {
       await Share.share({
-        title: 'Routinr — Small habits. Big change.',
-        message: 'Check out Routinr to build daily habits, streaks, and weekly progress insights!',
+        title: `${APP_INFO.name} — ${APP_INFO.tagline}`,
+        message: `Check out ${APP_INFO.name} to build daily habits, streaks, and weekly progress insights!`,
       });
     } catch {
       // Share cancelled

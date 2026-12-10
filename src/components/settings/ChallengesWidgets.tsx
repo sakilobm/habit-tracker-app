@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { APP_INFO } from '../../constants/appConfig';
 import {
   View,
   Text,
@@ -439,7 +440,7 @@ export const ChallengesActionSheets: React.FC<{
                 style={[styles.codeInput, { borderColor: accent.primary }]}
                 value={joinCodeInput}
                 onChangeText={onChangeJoinCode}
-                placeholder="RNR-K7Q2XM"
+                placeholder={`${APP_INFO.invitePrefix}K7Q2XM`}
                 placeholderTextColor="#64748B"
                 autoCapitalize="characters"
                 autoCorrect={false}

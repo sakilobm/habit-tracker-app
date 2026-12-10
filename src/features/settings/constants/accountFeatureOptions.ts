@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { APP_INFO } from '../../../constants/appConfig';
 
 export interface LanguageOption {
   code: string;
@@ -113,5 +114,5 @@ export function generateChallengeCode(): string {
   for (let i = 0; i < 6; i++) {
     suffix += chars[Math.floor(Math.random() * chars.length)];
   }
-  return `RNR-${suffix}`;
+  return `${APP_INFO.invitePrefix}${suffix}`;
 }

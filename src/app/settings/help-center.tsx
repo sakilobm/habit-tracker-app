@@ -9,6 +9,7 @@ import {
   HelpFaqAccordionRow,
 } from '../../components/settings/HelpAboutFeedbackWidgets';
 import { useHelpCenterScreen } from '../../features/settings/hooks/useHelpCenterScreen';
+import { APP_INFO } from '../../constants/appConfig';
 import { ACCENT_PALETTES } from '../../features/settings/stores/settingsStore';
 
 /**
@@ -81,7 +82,7 @@ export default function HelpCenterScreen() {
             style={({ pressed }) => [styles.emailLinkRow, pressed && { opacity: 0.7 }]}
           >
             <Text style={[styles.emailLinkTxt, { color: accent.primary }]}>
-              support@appgenz.com
+              {APP_INFO.supportEmail}
             </Text>
             <Ionicons name="open-outline" size={15} color={accent.primary} />
           </Pressable>

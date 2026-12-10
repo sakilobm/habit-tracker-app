@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Share } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
+import { APP_INFO } from '../../../constants/appConfig';
 import { addDays, differenceInCalendarDays, format } from 'date-fns';
 import { useHabitStore } from '../../habits/stores/habitStore';
 import { useSettingsStore } from '../stores/settingsStore';
@@ -158,7 +159,7 @@ export function useChallengeDetail(challengeId: string) {
     buzz();
     try {
       await Share.share({
-        title: `Join "${challenge.title}" on Routinr`,
+        title: `Join "${challenge.title}" on ${APP_INFO.name}`,
         message: `Join my habit challenge "${challenge.title}" using invite code: ${challenge.inviteCode}`,
       });
     } catch {

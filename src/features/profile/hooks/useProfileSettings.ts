@@ -2,6 +2,7 @@ import { useState, useCallback, useMemo, useEffect } from 'react';
 import { Share } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
+import { APP_INFO } from '../../../constants/appConfig';
 import { useHabitStore } from '../../habits/stores/habitStore';
 import { useSettingsStore } from '../../settings/stores/settingsStore';
 import { habitRepository } from '../../../services/db/habitRepository';
@@ -219,7 +220,7 @@ export function useProfileSettings() {
     );
     try {
       await Share.share({
-        title: 'Routinr Habit Tracker Backup',
+        title: `${APP_INFO.name} Backup`,
         message: payload,
       });
     } catch {

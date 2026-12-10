@@ -7,9 +7,11 @@ import {
   TextInput,
   Modal,
   ScrollView,
+  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { APP_INFO } from '../../constants/appConfig';
 import { ACCENT_PALETTES, AccentColorKey } from '../../features/settings/stores/settingsStore';
 import {
   FEEDBACK_TYPES,
@@ -55,7 +57,7 @@ export const HelpCenterTopSection: React.FC<{
         </View>
         <Text style={styles.heroTitle}>Help Center</Text>
         <Text style={styles.heroSub}>
-          Find answers, learn how Routinr works, or reach out to our team.
+          {`Find answers, learn how ${APP_INFO.name} works, or reach out to our team.`}
         </Text>
       </View>
 
@@ -167,7 +169,7 @@ export const HelpFaqAccordionRow: React.FC<{
  * ABOUT WIDGETS
  * ============================================================================ */
 
-const RoutinrAppMark: React.FC<{ primary: string }> = ({ primary }) => (
+const AppBrandMark: React.FC<{ primary: string }> = ({ primary }) => (
   <Svg width={66} height={66} viewBox="0 0 66 66">
     <Rect x={0} y={0} width={66} height={66} rx={18} fill={primary} />
     <Circle cx={33} cy={34} r={19} stroke="#FFFFFF" strokeWidth={4.2} fill="none" />
@@ -262,8 +264,13 @@ export const AboutFeatureGridAndConnect: React.FC<{
     { kind: 'insights', title: 'Progress insights', sub: 'Streaks, activity and reports.' },
   ];
 
-  const connectRows: { icon: keyof typeof Ionicons.glyphMap; title: string; onPress: () => void }[] = [
-    { icon: 'star-outline', title: 'Rate Routinr', onPress: onRate },
+  const connectRows: {
+    icon: keyof typeof Ionicons.glyphMap;
+    title: string;
+    subtitle?: string;
+    onPress: () => void;
+  }[] = [
+    { icon: 'star-outline', title: `Rate ${APP_INFO.name}`, onPress: onRate },
     { icon: 'share-outline', title: 'Share with friends', onPress: onShare },
     { icon: 'mail-outline', title: 'Send feedback', onPress: onFeedback },
     { icon: 'code-slash-outline', title: 'Open source licenses', onPress: onLicenses },
@@ -272,11 +279,11 @@ export const AboutFeatureGridAndConnect: React.FC<{
   return (
     <View>
       <View style={styles.aboutHero}>
-        <RoutinrAppMark primary={accent.primary} />
-        <Text style={styles.aboutBrand}>Routinr</Text>
-        <Text style={styles.aboutTagline}>Small habits. Big change.</Text>
+        <AppBrandMark primary={accent.primary} />
+        <Text style={styles.aboutBrand}>{APP_INFO.name}</Text>
+        <Text style={styles.aboutTagline}>{APP_INFO.tagline}</Text>
         <View style={styles.versionPill}>
-          <Text style={styles.versionTxt}>Version 1.1.0</Text>
+          <Text style={styles.versionTxt}>{`Version ${APP_INFO.version}`}</Text>
         </View>
       </View>
 
@@ -302,7 +309,8 @@ export const AboutFeatureGridAndConnect: React.FC<{
             onPress={row.onPress}
             style={({ pressed }) => [
               styles.connectRow,
-              idx === connectRows.length - 1 && { borderBottomWidth: 0 },
+              idx === connectRows.length - 1 &&
+                APP_INFO.socialLinks.length === 0 && { borderBottomWidth: 0 },
               pressed && { opacity: 0.72 },
             ]}
           >
@@ -313,10 +321,31 @@ export const AboutFeatureGridAndConnect: React.FC<{
             <Ionicons name="chevron-forward" size={17} color="#94A3B8" />
           </Pressable>
         ))}
+
+        {APP_INFO.socialLinks.map((social, idx) => (
+          <Pressable
+            key={social.id}
+            onPress={() => void Linking.openURL(social.url)}
+            style={({ pressed }) => [
+              styles.connectRow,
+              idx === APP_INFO.socialLinks.length - 1 && { borderBottomWidth: 0 },
+              pressed && { opacity: 0.72 },
+            ]}
+          >
+            <View style={styles.faqSquircle}>
+              <Ionicons name={social.icon} size={18} color="#334155" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.socialTitle}>{social.label}</Text>
+              <Text style={styles.socialHandleTxt}>{social.handle}</Text>
+            </View>
+            <Ionicons name="open-outline" size={16} color="#94A3B8" />
+          </Pressable>
+        ))}
       </View>
 
       <View style={styles.legalLinksRow}>
-        <Pressable onPress={() => onOpenLinkSheet('website')}>
+        <Pressable onPress={() => void Linking.openURL(APP_INFO.websiteUrl)}>
           <Text style={styles.legalLinkTxt}>Website ↗</Text>
         </Pressable>
         <Pressable onPress={() => onOpenLinkSheet('privacy')}>
@@ -339,9 +368,9 @@ export const AboutInfoModal: React.FC<{
   if (!activeSheet) return null;
 
   const titles: Record<Exclude<AboutSheetType, null>, string> = {
-    rate: 'Rate Routinr',
+    rate: `Rate ${APP_INFO.name}`,
     licenses: 'Open source licenses',
-    website: 'Routinr Website',
+    website: `${APP_INFO.name} Website`,
     privacy: 'Privacy Policy',
     terms: 'Terms & Conditions',
   };
@@ -366,12 +395,12 @@ export const AboutInfoModal: React.FC<{
           ) : (
             <Text style={styles.sheetBody}>
               {activeSheet === 'rate'
-                ? 'Enjoying Routinr? Your rating helps others discover mindful daily habit building.'
+                ? `Enjoying ${APP_INFO.name}? Your rating helps others discover mindful daily habit building.`
                 : activeSheet === 'website'
-                  ? 'Visit appgenz.com/routinr or contact support@appgenz.com for guides and release notes.'
+                  ? `Visit ${APP_INFO.websiteLabel} or contact ${APP_INFO.supportEmail} for guides and release notes.`
                   : activeSheet === 'privacy'
                     ? 'Your habits, notes, and reflections are stored securely on your device and never sold to third parties.'
-                    : 'Routinr is provided to help track personal habits consistently. Always keep regular backups via Import & Export.'}
+                    : `${APP_INFO.name} is provided to help track personal habits consistently. Always keep regular backups via Import & Export.`}
             </Text>
           )}
 
@@ -428,7 +457,7 @@ export const FeedbackFormSection: React.FC<{
         </View>
         <Text style={styles.heroTitle}>Share your thoughts</Text>
         <Text style={styles.heroSub}>
-          Your feedback helps us build a better Routinr for everyone.
+          {`Your feedback helps us build a better ${APP_INFO.name} for everyone.`}
         </Text>
       </View>
 
@@ -762,6 +791,16 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '500',
     color: '#0F172A',
+  },
+  socialTitle: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: '#0F172A',
+  },
+  socialHandleTxt: {
+    fontSize: 12.5,
+    color: '#64748B',
+    marginTop: 1,
   },
   legalLinksRow: {
     flexDirection: 'row',

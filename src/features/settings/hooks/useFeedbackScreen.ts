@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Linking } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { APP_INFO } from '../../../constants/appConfig';
 import { useSettingsStore } from '../stores/settingsStore';
 import { FeedbackTypeKey } from '../constants/supportAndAboutData';
 
@@ -46,7 +47,7 @@ export function useFeedbackScreen(initialType?: string) {
     const mailBody = encodeURIComponent(
       `${details.trim()}${attachmentLabel ? `\n\nAttachment: ${attachmentLabel}` : ''}`
     );
-    void Linking.openURL(`mailto:support@appgenz.com?subject=${mailSubject}&body=${mailBody}`).catch(
+    void Linking.openURL(`mailto:${APP_INFO.supportEmail}?subject=${mailSubject}&body=${mailBody}`).catch(
       () => {}
     );
     setSubmitted(true);

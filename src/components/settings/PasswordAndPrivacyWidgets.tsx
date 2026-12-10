@@ -9,6 +9,7 @@ import {
   Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { APP_INFO } from '../../constants/appConfig';
 import { ACCENT_PALETTES, AccentColorKey } from '../../features/settings/stores/settingsStore';
 import { CardPatternBackdrop } from '../home/CardPatternBackdrop';
 
@@ -167,7 +168,7 @@ export const AccountPrivacyContent: React.FC<{
   return (
     <View>
       <Text style={styles.privacyPara}>
-        At Routinr, we respect your privacy and give you full control over your data. You can view and update your personal information anytime from your profile settings. We only use your data to improve your experience, such as tracking habits and providing insights, and we do not sell your personal information.
+        {`At ${APP_INFO.name}, we respect your privacy and give you full control over your data. You can view and update your personal information anytime from your profile settings. We only use your data to improve your experience, such as tracking habits and providing insights, and we do not sell your personal information.`}
       </Text>
       <Text style={styles.privacyPara}>
         You can delete your account at any time from Settings → Account Privacy → Delete Account. Once deleted, all your data will be permanently removed and cannot be recovered. Some information may be retained if required by law.
@@ -176,7 +177,7 @@ export const AccountPrivacyContent: React.FC<{
         If you connect third-party services like Apple Health or Google Health Connect, their data usage will follow their own privacy policies, and you can disconnect them anytime.
       </Text>
       <Text style={[styles.privacyPara, { marginBottom: 20 }]}>
-        If you have any questions, contact us at{'\n'}info@appgenz.com.
+        {`If you have any questions, contact us at\n${APP_INFO.privacyEmail}.`}
       </Text>
 
       <View style={styles.privacyCard}>

@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Linking } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { APP_INFO } from '../../../constants/appConfig';
 import { useSettingsStore } from '../stores/settingsStore';
 import {
   HELP_FAQ_ARTICLES,
@@ -55,7 +56,8 @@ export function useHelpCenterScreen() {
 
   const contactSupportEmail = useCallback(() => {
     buzz();
-    void Linking.openURL('mailto:support@appgenz.com?subject=Routinr%20Support');
+    const subject = encodeURIComponent(`${APP_INFO.name} Support`);
+    void Linking.openURL(`mailto:${APP_INFO.supportEmail}?subject=${subject}`);
   }, [buzz]);
 
   const openReportProblem = useCallback(() => {

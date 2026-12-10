@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
+import { APP_INFO } from '../../../constants/appConfig';
 import { useHabitStore } from '../../habits/stores/habitStore';
 import { HabitChallengeItem, useSettingsStore } from '../stores/settingsStore';
 import {
@@ -124,7 +125,7 @@ export function useChallengesScreen() {
   const joinChallengeByCode = useCallback(() => {
     const cleanCode = joinCodeInput.trim().toUpperCase();
     if (cleanCode.length < 4) {
-      setJoinError('Enter a valid invite code (e.g. RNR-K7Q2XM)');
+      setJoinError(`Enter a valid invite code (e.g. ${APP_INFO.invitePrefix}K7Q2XM)`);
       return;
     }
     if (hapticsEnabled) {

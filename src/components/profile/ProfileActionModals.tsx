@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
+import { APP_INFO } from '../../constants/appConfig';
 import { ProfileSettingsState, ProfileSheetType } from '../../features/profile/hooks/useProfileSettings';
 import { HabitWithStatus } from '../../types/habit';
 
@@ -232,7 +233,7 @@ export const ProfileActionModals: React.FC<ProfileActionModalsProps> = React.mem
       case 'upgrade_pro':
         return (
           <>
-            <Text style={styles.sheetTitle}>Routinr Premium</Text>
+            <Text style={styles.sheetTitle}>{`${APP_INFO.name} Premium`}</Text>
             <Text style={styles.bodyCopy}>
               Unlimited habits, deep multi-year analytics, custom themes, and AI routine suggestions are unlocked in your local dev build.
             </Text>
@@ -258,7 +259,7 @@ export const ProfileActionModals: React.FC<ProfileActionModalsProps> = React.mem
       default:
         return (
           <>
-            <Text style={styles.sheetTitle}>Routinr Habits · v1.0.0</Text>
+            <Text style={styles.sheetTitle}>{`${APP_INFO.name} · v${APP_INFO.version}`}</Text>
             <Text style={styles.bodyCopy}>
               All local SQLite storage, offline streak tracking, and settings controls are active on your device.
             </Text>
