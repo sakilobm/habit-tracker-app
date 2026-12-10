@@ -1,8 +1,10 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { ACCENT_PALETTES, AccentColorKey } from '../../features/settings/stores/settingsStore';
+import { ConnectedMetricItem } from '../../features/settings/constants/supportAndAboutData';
 import { CardPatternBackdrop } from '../home/CardPatternBackdrop';
 
 /** Vector emblem matching Android Health Connect two-part pill/heart badge */
@@ -26,7 +28,7 @@ export const ConnectedAppCard: React.FC<{
   connected: boolean;
   statusText: string;
   description: string;
-  metrics: readonly string[];
+  metrics: readonly ConnectedMetricItem[];
   expanded: boolean;
   accentColor: AccentColorKey;
   onToggleConnect: () => void;
@@ -107,13 +109,25 @@ export const ConnectedAppCard: React.FC<{
       </Pressable>
 
       {expanded && (
-        <View style={styles.chipsWrap}>
-          {metrics.map((metric) => (
-            <View key={metric} style={styles.metricChip}>
-              <Text style={styles.metricChipTxt}>{metric}</Text>
+        <Animated.View entering={FadeIn.duration(140)} style={styles.metricsList}>
+          {metrics.map((metric, idx) => (
+            <View
+              key={metric.id}
+              style={[
+                styles.metricRow,
+                idx === metrics.length - 1 && styles.metricRowLast,
+              ]}
+            >
+              <View style={styles.metricIconBox}>
+                <Ionicons name={metric.icon} size={18} color="#334155" />
+              </View>
+              <View style={styles.metricTextCol}>
+                <Text style={styles.metricTitle}>{metric.title}</Text>
+                <Text style={styles.metricSub}>{metric.subtitle}</Text>
+              </View>
             </View>
           ))}
-        </View>
+        </Animated.View>
       )}
     </View>
   );
@@ -213,23 +227,43 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#475569',
   },
-  chipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+  metricsList: {
     marginTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F4F9',
   },
-  metricChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-    backgroundColor: '#F5F6FA',
-    borderWidth: 1,
-    borderColor: '#E9ECF4',
+  metricRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F4F9',
   },
-  metricChipTxt: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#334155',
+  metricRowLast: {
+    borderBottomWidth: 0,
+    paddingBottom: 2,
+  },
+  metricIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: '#F3F4F8',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  metricTextCol: {
+    flex: 1,
+  },
+  metricTitle: {
+    fontSize: 14.5,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  metricSub: {
+    fontSize: 12.5,
+    color: '#64748B',
+    marginTop: 2,
+    lineHeight: 17,
   },
 });

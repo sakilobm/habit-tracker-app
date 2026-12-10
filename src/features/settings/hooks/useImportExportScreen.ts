@@ -1,7 +1,9 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Share } from 'react-native';
+import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { format, subDays } from 'date-fns';
+import { APP_INFO } from '../../../constants/appConfig';
 import { useHabitStore } from '../../habits/stores/habitStore';
 import { habitRepository } from '../../../services/db/habitRepository';
 import { useSettingsStore } from '../stores/settingsStore';
@@ -10,18 +12,14 @@ export type ExportFormatType = 'json' | 'csv';
 
 /**
  * Headless Hook: Import & Export Data Screen
- * Handles live SQLite inspection, JSON/CSV backup export, and JSON backup import validation.
+ * Handles navigation to Your Data explorer, JSON/CSV backup export with format warnings, and JSON restore.
  */
 export function useImportExportScreen() {
+  const router = useRouter();
   const accentColor = useSettingsStore((s) => s.accentColor);
   const hapticsEnabled = useSettingsStore((s) => s.hapticsEnabled);
-  const habits = useHabitStore((s) => s.habits);
-  const archivedHabits = useHabitStore((s) => s.archivedHabits);
-  const categories = useSettingsStore((s) => s.habitCategories);
-  const challenges = useSettingsStore((s) => s.habitChallenges);
 
   const [fileFormat, setFileFormat] = useState<ExportFormatType>('json');
-  const [inspectorVisible, setInspectorVisible] = useState(false);
   const [importVisible, setImportVisible] = useState(false);
   const [importJsonText, setImportJsonText] = useState('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -30,18 +28,10 @@ export function useImportExportScreen() {
     if (hapticsEnabled) void Haptics.selectionAsync();
   }, [hapticsEnabled]);
 
-  const dbSummary = useMemo(() => {
-    const startStr = format(subDays(new Date(), 365), 'yyyy-MM-dd');
-    const endStr = format(new Date(), 'yyyy-MM-dd');
-    const logs = habitRepository.getLogsBetween(startStr, endStr);
-    return {
-      activeHabits: habits.length,
-      archivedHabits: archivedHabits.length,
-      recentLogs: logs.length,
-      categories: categories.length,
-      challenges: challenges.length,
-    };
-  }, [habits.length, archivedHabits.length, categories.length, challenges.length]);
+  const openYourData = useCallback(() => {
+    buzz();
+    router.push('/settings/your-data');
+  }, [buzz, router]);
 
   const selectFormat = useCallback(
     (next: ExportFormatType) => {
@@ -66,8 +56,8 @@ export function useImportExportScreen() {
       const s = useSettingsStore.getState();
       payload = JSON.stringify(
         {
-          app: 'Routinr',
-          version: '1.1.0',
+          app: APP_INFO.name,
+          version: APP_INFO.version,
           exportedAt: new Date().toISOString(),
           habits: [...active, ...archived],
           logs,
@@ -88,7 +78,7 @@ export function useImportExportScreen() {
 
     try {
       await Share.share({
-        title: `Routinr Backup (${fileFormat.toUpperCase()})`,
+        title: `${APP_INFO.name} Backup (${fileFormat.toUpperCase()})`,
         message: payload,
       });
       setStatusMessage(`${fileFormat.toUpperCase()} backup ready to save or share.`);
@@ -100,7 +90,7 @@ export function useImportExportScreen() {
   const handleRestoreFromJson = useCallback(() => {
     const raw = importJsonText.trim();
     if (!raw) {
-      setStatusMessage('Paste a valid Routinr JSON backup first.');
+      setStatusMessage(`Paste a valid ${APP_INFO.name} JSON backup first.`);
       return;
     }
     try {
@@ -146,13 +136,7 @@ export function useImportExportScreen() {
     accentColor,
     fileFormat,
     selectFormat,
-    dbSummary,
-    inspectorVisible,
-    openInspector: () => {
-      buzz();
-      setInspectorVisible(true);
-    },
-    closeInspector: () => setInspectorVisible(false),
+    openYourData,
     importVisible,
     openImportModal: () => {
       buzz();

@@ -1,40 +1,48 @@
 import { Ionicons } from '@expo/vector-icons';
+import { APP_INFO } from '../../../constants/appConfig';
 
-export const HEALTH_CONNECT_METRICS = [
-  'Steps',
-  'Active Calories',
-  'Total Calories',
-  'Distance Walked',
-  'Sleep Duration',
-  'Deep Sleep',
-  'REM Sleep',
-  'Resting Heart Rate',
-  'Heart Rate',
-  'Hydration (Water)',
-  'Exercise Sessions',
-  'Running Distance',
-  'Cycling Distance',
-  'Floors Climbed',
-  'Mindfulness Minutes',
-  'Body Weight',
-  'VO2 Max',
-  'Blood Oxygen',
-  'Respiratory Rate',
-] as const;
+export interface ConnectedMetricItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  icon: keyof typeof Ionicons.glyphMap;
+}
 
-export const USAGE_ACCESS_METRICS = [
-  'Total Screen Time',
-  'App Focus Duration',
-  'Daily Phone Unlocks',
-  'Social App Limit',
-] as const;
+export const HEALTH_CONNECT_METRICS: ConnectedMetricItem[] = [
+  { id: 'steps', title: 'Steps', subtitle: 'Steps from your phone and watch', icon: 'footsteps-outline' },
+  { id: 'distance', title: 'Distance', subtitle: 'Walking and running distance', icon: 'git-commit-outline' },
+  { id: 'flights', title: 'Flights climbed', subtitle: 'Floors climbed on stairs', icon: 'trending-up-outline' },
+  { id: 'active_cal', title: 'Active calories', subtitle: 'Energy burned moving, beyond resting', icon: 'flame-outline' },
+  { id: 'exercise_min', title: 'Exercise minutes', subtitle: 'Brisk activity and workouts', icon: 'walk-outline' },
+  { id: 'workouts', title: 'Workouts', subtitle: 'How many workouts you record', icon: 'barbell-outline' },
+  { id: 'workout_min', title: 'Workout minutes', subtitle: 'Time spent in recorded workouts', icon: 'timer-outline' },
+  { id: 'workout_done', title: 'Workout done', subtitle: 'Done when you record a workout', icon: 'fitness-outline' },
+  { id: 'sleep', title: 'Sleep', subtitle: 'Time asleep, counted on the day you wake up', icon: 'moon-outline' },
+  { id: 'asleep_by', title: 'Asleep by', subtitle: 'Done when you fall asleep by a set time', icon: 'bed-outline' },
+  { id: 'up_by', title: 'Up by', subtitle: 'Done when you wake up by a set time', icon: 'sunny-outline' },
+  { id: 'weighed_in', title: 'Weighed in', subtitle: 'Done when a weight is recorded', icon: 'speedometer-outline' },
+  { id: 'bp_checked', title: 'Blood pressure checked', subtitle: 'Done when a reading is recorded', icon: 'heart-outline' },
+  { id: 'bg_checked', title: 'Blood glucose checked', subtitle: 'Done when a reading is recorded', icon: 'water-outline' },
+  { id: 'water', title: 'Water', subtitle: 'Water logged in any app', icon: 'beaker-outline' },
+  { id: 'calories_eaten', title: 'Calories eaten', subtitle: 'From food you log in a nutrition app', icon: 'restaurant-outline' },
+  { id: 'caffeine', title: 'Caffeine', subtitle: 'From drinks you log in a nutrition app', icon: 'cafe-outline' },
+  { id: 'sugar', title: 'Sugar', subtitle: 'From food you log in a nutrition app', icon: 'nutrition-outline' },
+  { id: 'sodium', title: 'Sodium', subtitle: 'From food you log in a nutrition app', icon: 'cube-outline' },
+];
 
-export const LOCATION_METRICS = [
-  'Home Arrivals',
-  'Gym Visits',
-  'Work Time on Site',
-  'Saved Place Departures',
-] as const;
+export const USAGE_ACCESS_METRICS: ConnectedMetricItem[] = [
+  { id: 'screen_time', title: 'Total screen time', subtitle: 'Daily phone screen usage duration', icon: 'phone-portrait-outline' },
+  { id: 'focus_apps', title: 'App focus duration', subtitle: 'Minutes spent inside tracked productivity apps', icon: 'hourglass-outline' },
+  { id: 'unlocks', title: 'Phone unlocks', subtitle: 'Total times device was unlocked today', icon: 'lock-open-outline' },
+  { id: 'social_limit', title: 'Social app limit', subtitle: 'Done when social usage stays under target', icon: 'shield-checkmark-outline' },
+];
+
+export const LOCATION_METRICS: ConnectedMetricItem[] = [
+  { id: 'home_arrival', title: 'Home arrivals', subtitle: 'Arriving within your saved home geofence', icon: 'home-outline' },
+  { id: 'gym_visits', title: 'Gym visits', subtitle: 'Check-ins recorded at your fitness location', icon: 'barbell-outline' },
+  { id: 'time_on_site', title: 'Time on site', subtitle: 'Minutes stayed at a saved place', icon: 'time-outline' },
+  { id: 'departures', title: 'Saved departures', subtitle: 'Leaving a saved workplace or routine zone', icon: 'navigate-outline' },
+];
 
 export type HelpCategoryTab = 'all' | 'getting_started' | 'habits' | 'tracking';
 
@@ -170,14 +178,14 @@ export const HELP_FAQ_ARTICLES: HelpFaqArticle[] = [
     id: 'work_offline',
     category: 'getting_started',
     icon: 'cloud-offline-outline',
-    question: 'Does Routinr work offline?',
+    question: `Does ${APP_INFO.name} work offline?`,
     answer: 'Yes! All habits, check-ins, categories, challenges, and reports are stored locally in an ultra-fast on-device SQLite database.',
   },
   {
     id: 'new_phone',
     category: 'getting_started',
     icon: 'phone-portrait-outline',
-    question: 'How do I use Routinr on a new phone?',
+    question: `How do I use ${APP_INFO.name} on a new phone?`,
     answer: 'Export a JSON backup from Profile -> Import or Export Data, save it safely, and choose "Choose backup file" on your new device to restore.',
   },
   {
@@ -185,14 +193,14 @@ export const HELP_FAQ_ARTICLES: HelpFaqArticle[] = [
     category: 'tracking',
     icon: 'sync-outline',
     question: 'My data is not showing up.',
-    answer: 'Check Profile -> Import or Export Data -> Your data to inspect live local database counts, or confirm you are viewing the right date on Home.',
+    answer: 'Check Profile -> Import or Export Data -> Your data to inspect live local database rows, or confirm you are viewing the right date on Home.',
   },
   {
     id: 'change_password',
     category: 'getting_started',
     icon: 'key-outline',
     question: 'How do I change my password?',
-    answer: 'Open Profile -> Change Password / Set Password to create or update your password credential linked to your account.',
+    answer: 'Open Profile -> Set Password to create or update your password credential linked to your account.',
   },
   {
     id: 'lock_the_app',

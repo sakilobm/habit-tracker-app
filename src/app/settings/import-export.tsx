@@ -3,7 +3,6 @@ import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SettingsHeader } from '../../components/settings/SettingsHeader';
 import {
-  DatabaseInspectorModal,
   ExportDataCard,
   ImportDataCard,
   JsonImportModal,
@@ -20,10 +19,7 @@ export default function ImportExportScreen() {
     accentColor,
     fileFormat,
     selectFormat,
-    dbSummary,
-    inspectorVisible,
-    openInspector,
-    closeInspector,
+    openYourData,
     importVisible,
     openImportModal,
     closeImportModal,
@@ -45,7 +41,7 @@ export default function ImportExportScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <YourDataCard accentColor={accentColor} onPress={openInspector} />
+        <YourDataCard accentColor={accentColor} onPress={openYourData} />
 
         <ExportDataCard
           fileFormat={fileFormat}
@@ -58,13 +54,6 @@ export default function ImportExportScreen() {
 
         {statusMessage && <Text style={styles.statusTxt}>{statusMessage}</Text>}
       </ScrollView>
-
-      <DatabaseInspectorModal
-        visible={inspectorVisible}
-        summary={dbSummary}
-        accentColor={accentColor}
-        onClose={closeInspector}
-      />
 
       <JsonImportModal
         visible={importVisible}
