@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { AppLockGateOverlay } from '../components/common/AppLockGateOverlay';
 import { useSettingsStore } from '../features/settings/stores/settingsStore';
 
 /**
@@ -47,6 +48,7 @@ export default function RootLayout() {
         <Stack.Screen name="settings/report-detail" options={{ headerShown: false }} />
         <Stack.Screen name="settings/connected-apps" options={{ headerShown: false }} />
         <Stack.Screen name="settings/import-export" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/your-data" options={{ headerShown: false }} />
         <Stack.Screen name="settings/app-lock" options={{ headerShown: false }} />
         <Stack.Screen name="settings/set-password" options={{ headerShown: false }} />
         <Stack.Screen name="settings/account-privacy" options={{ headerShown: false }} />
@@ -54,6 +56,7 @@ export default function RootLayout() {
         <Stack.Screen name="settings/about" options={{ headerShown: false }} />
         <Stack.Screen name="settings/feedback" options={{ headerShown: false }} />
       </Stack>
+      <AppLockGateOverlay />
     </GestureHandlerRootView>
   );
 }

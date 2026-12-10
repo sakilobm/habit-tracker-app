@@ -1,10 +1,10 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SettingsHeader } from '../../components/settings/SettingsHeader';
 import {
+  AppLockActionSheet,
   AppLockCard,
-  PinSetupModal,
 } from '../../components/settings/ImportExportAndLockWidgets';
 import { useAppLockScreen } from '../../features/settings/hooks/useAppLockScreen';
 
@@ -17,13 +17,17 @@ export default function AppLockScreen() {
     accentColor,
     biometricsEnabled,
     appPinEnabled,
-    pinModalVisible,
+    modalMode,
     pinDraft,
+    pinError,
+    noticeText,
     toggleBiometrics,
     toggleAppPin,
+    confirmBiometricVerification,
+    switchToUsePinForDisable,
     appendPinDigit,
     backspacePin,
-    closePinModal,
+    closeModal,
   } = useAppLockScreen();
 
   return (
@@ -44,15 +48,25 @@ export default function AppLockScreen() {
           onToggleBiometrics={toggleBiometrics}
           onTogglePin={toggleAppPin}
         />
+
+        {noticeText && (
+          <View style={styles.noticePill}>
+            <Text style={styles.noticeTxt}>{noticeText}</Text>
+          </View>
+        )}
       </ScrollView>
 
-      <PinSetupModal
-        visible={pinModalVisible}
+      <AppLockActionSheet
+        modalMode={modalMode}
         pinDraft={pinDraft}
+        pinError={pinError}
+        appPinEnabled={appPinEnabled}
         accentColor={accentColor}
         onDigit={appendPinDigit}
         onBackspace={backspacePin}
-        onClose={closePinModal}
+        onConfirmBiometric={confirmBiometricVerification}
+        onUsePinFallback={switchToUsePinForDisable}
+        onClose={closeModal}
       />
     </View>
   );
@@ -60,5 +74,18 @@ export default function AppLockScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F6F7FB' },
-  scrollContent: { padding: 16 },
+  scrollContent: { padding: 16, gap: 14 },
+  noticePill: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#ECEFF6',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  noticeTxt: {
+    fontSize: 13.5,
+    color: '#475569',
+    textAlign: 'center',
+  },
 });
