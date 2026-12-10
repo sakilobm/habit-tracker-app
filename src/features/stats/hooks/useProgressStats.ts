@@ -1,5 +1,4 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
-import { LayoutAnimation } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import {
   format,
@@ -22,8 +21,20 @@ import {
   subDays,
 } from 'date-fns';
 import { useHabitStore } from '../../habits/stores/habitStore';
+import { useSettingsStore } from '../../settings/stores/settingsStore';
 import { habitRepository } from '../../../services/db/habitRepository';
 import { Habit, HabitLog, HabitWithStatus } from '../../../types/habit';
+import {
+  computeExtraProgressAnalytics,
+  ByTheNumbersItem,
+  TimeInvestedData,
+  HeldTheLineData,
+  WhenYouShowUpData,
+  CategoryStatItem,
+  MilestoneBadgeItem,
+  WhatChangedItem,
+  InYourWordsItem,
+} from '../utils/progressExtraAnalytics';
 
 export type ProgressPeriod = 'week' | 'month' | 'year';
 
@@ -34,12 +45,20 @@ export type ProgressCardId =
   | 'dayByDay'
   | 'calendar'
   | 'habitsByDay'
+  | 'highlights'
+  | 'byTheNumbers'
+  | 'timeInvested'
+  | 'heldTheLine'
+  | 'whenYouShowUp'
+  | 'categories'
+  | 'milestones'
+  | 'whatChanged'
+  | 'inYourWords'
   | 'dayMix'
   | 'habitMap'
   | 'bounceBack'
   | 'byWeekday'
-  | 'habitsRanked'
-  | 'highlights';
+  | 'habitsRanked';
 
 export interface StreakDayItem {
   dateStr: string;
@@ -59,6 +78,7 @@ export interface DayBarItem {
   dueCount: number;
   isToday: boolean;
   isFuture: boolean;
+  hasEventDot?: boolean;
 }
 
 export type HabitDayCellStatus = 'done' | 'missed' | 'skipped' | 'not_due' | 'today_pending';
@@ -121,10 +141,13 @@ export interface RankedHabitItem {
 }
 
 export interface HighlightItem {
-  habit: HabitWithStatus;
-  type: 'attention' | 'top';
+  id: string;
+  type: 'consistent' | 'improved' | 'strongest_day' | 'attention';
   label: string;
-  percentage: number;
+  title: string;
+  valueLabel: string;
+  habit?: HabitWithStatus;
+  dayKey?: string;
 }
 
 export interface ProgressAnalyticsData {
@@ -165,7 +188,122 @@ export interface ProgressAnalyticsData {
   weekdaySummary: string;
   rankedHabits: RankedHabitItem[];
   highlights: HighlightItem[];
+  byTheNumbers: ByTheNumbersItem[];
+  timeInvested: TimeInvestedData;
+  heldTheLine: HeldTheLineData;
+  whenYouShowUp: WhenYouShowUpData;
+  categoriesBreakdown: CategoryStatItem[];
+  milestones: MilestoneBadgeItem[];
+  whatChanged: WhatChangedItem[];
+  inYourWords: InYourWordsItem[];
 }
+
+export const DEFAULT_CARD_ORDER: ProgressCardId[] = [
+  'streak',
+  'completion',
+  'pace',
+  'dayByDay',
+  'calendar',
+  'habitsByDay',
+  'highlights',
+  'byTheNumbers',
+  'timeInvested',
+  'heldTheLine',
+  'whenYouShowUp',
+  'categories',
+  'milestones',
+  'whatChanged',
+  'inYourWords',
+  'dayMix',
+  'habitMap',
+  'bounceBack',
+  'byWeekday',
+  'habitsRanked',
+];
+
+export const PROGRESS_CARD_LABELS: Record<ProgressCardId, string> = {
+  streak: 'Streak',
+  completion: 'Score',
+  pace: 'Pace',
+  dayByDay: 'Day by day',
+  calendar: 'Calendar',
+  habitsByDay: 'Habits by day',
+  highlights: 'Highlights',
+  byTheNumbers: 'By the numbers',
+  timeInvested: 'Time invested',
+  heldTheLine: 'Held the line',
+  whenYouShowUp: 'When you show up',
+  categories: 'Categories',
+  milestones: 'Milestones',
+  whatChanged: 'What changed',
+  inYourWords: 'In your words',
+  dayMix: 'Day mix',
+  habitMap: 'Habit map',
+  bounceBack: 'Bounce back',
+  byWeekday: 'By weekday',
+  habitsRanked: 'Habits ranked',
+};
+
+const PERIOD_ALLOWED_CARDS: Record<ProgressPeriod, Set<ProgressCardId>> = {
+  week: new Set([
+    'streak',
+    'completion',
+    'pace',
+    'dayByDay',
+    'habitsByDay',
+    'highlights',
+    'byTheNumbers',
+    'timeInvested',
+    'heldTheLine',
+    'whenYouShowUp',
+    'categories',
+    'milestones',
+    'whatChanged',
+    'inYourWords',
+    'habitsRanked',
+  ]),
+  month: new Set([
+    'streak',
+    'completion',
+    'pace',
+    'dayByDay',
+    'calendar',
+    'highlights',
+    'byTheNumbers',
+    'timeInvested',
+    'heldTheLine',
+    'whenYouShowUp',
+    'categories',
+    'milestones',
+    'whatChanged',
+    'inYourWords',
+    'dayMix',
+    'habitMap',
+    'bounceBack',
+    'byWeekday',
+    'habitsRanked',
+  ]),
+  year: new Set([
+    'streak',
+    'completion',
+    'pace',
+    'dayByDay',
+    'highlights',
+    'byTheNumbers',
+    'timeInvested',
+    'heldTheLine',
+    'whenYouShowUp',
+    'categories',
+    'milestones',
+    'whatChanged',
+    'inYourWords',
+    'dayMix',
+    'habitMap',
+    'bounceBack',
+    'byWeekday',
+    'habitsRanked',
+  ]),
+};
 
 const DEFAULT_CARD_VISIBILITY: Record<ProgressCardId, boolean> = {
   streak: true,
@@ -174,12 +312,20 @@ const DEFAULT_CARD_VISIBILITY: Record<ProgressCardId, boolean> = {
   dayByDay: true,
   calendar: true,
   habitsByDay: true,
+  highlights: true,
+  byTheNumbers: true,
+  timeInvested: true,
+  heldTheLine: true,
+  whenYouShowUp: true,
+  categories: true,
+  milestones: true,
+  whatChanged: true,
+  inYourWords: true,
   dayMix: true,
   habitMap: true,
   bounceBack: true,
   byWeekday: true,
   habitsRanked: true,
-  highlights: true,
 };
 
 function isHabitDueOnDate(habit: Habit, date: Date): boolean {
@@ -206,15 +352,30 @@ function getStatusHeadline(pct: number): string {
   return 'Peak consistency';
 }
 
-const smoothLayout = () =>
-  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+const FULL_DAY_MAP: Record<string, string> = {
+  Mon: 'Monday',
+  Tue: 'Tuesday',
+  Wed: 'Wednesday',
+  Thu: 'Thursday',
+  Fri: 'Friday',
+  Sat: 'Saturday',
+  Sun: 'Sunday',
+};
 
 /**
  * Headless Hook: Fast SQLite-Backed Progress & Stats Analytics
- * Computes Week, Month, and Year metrics in a single batched DB query with memoized selectors.
+ * Computes Week, Month, and Year metrics in a single batched DB query with memoized selectors
+ * and persistent custom card ordering / visibility without bridge-blocking LayoutAnimation.
  */
 export function useProgressStats() {
   const { habits, isInitialized, initialize, openHabitSheet } = useHabitStore();
+  const habitCategories = useSettingsStore((s) => s.habitCategories);
+  const weeklyReflections = useSettingsStore((s) => s.weeklyReflections);
+  const statsVisibleCards = useSettingsStore((s) => s.statsVisibleCards);
+  const statsCardOrder = useSettingsStore((s) => s.statsCardOrder);
+  const updateSetting = useSettingsStore((s) => s.updateSetting);
+  const updateSettingsMany = useSettingsStore((s) => s.updateSettingsMany);
+
   const [period, setPeriod] = useState<ProgressPeriod>('week');
   const [offset, setOffset] = useState(0);
   const [selectedBarKey, setSelectedBarKey] = useState<string | null>(null);
@@ -222,9 +383,37 @@ export function useProgressStats() {
   const [habitsSortAsc, setHabitsSortAsc] = useState(false);
   const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
   const [isCompletionInfoOpen, setIsCompletionInfoOpen] = useState(false);
-  const [visibleCards, setVisibleCards] = useState<Record<ProgressCardId, boolean>>(
-    DEFAULT_CARD_VISIBILITY
+
+  const visibleCards = useMemo<Record<ProgressCardId, boolean>>(
+    () => ({
+      ...DEFAULT_CARD_VISIBILITY,
+      ...(statsVisibleCards as Partial<Record<ProgressCardId, boolean>>),
+    }),
+    [statsVisibleCards]
   );
+
+  const orderedPeriodCardIds = useMemo<ProgressCardId[]>(() => {
+    const allowed = PERIOD_ALLOWED_CARDS[period];
+    const base =
+      statsCardOrder.length > 0
+        ? (statsCardOrder as ProgressCardId[])
+        : DEFAULT_CARD_ORDER;
+    const seen = new Set<ProgressCardId>();
+    const list: ProgressCardId[] = [];
+    for (const id of base) {
+      if (allowed.has(id) && !seen.has(id)) {
+        seen.add(id);
+        list.push(id);
+      }
+    }
+    for (const id of DEFAULT_CARD_ORDER) {
+      if (allowed.has(id) && !seen.has(id)) {
+        seen.add(id);
+        list.push(id);
+      }
+    }
+    return list;
+  }, [period, statsCardOrder]);
 
   useEffect(() => {
     if (!isInitialized) initialize();
@@ -232,7 +421,6 @@ export function useProgressStats() {
 
   const handleSelectPeriod = useCallback((next: ProgressPeriod) => {
     Haptics.selectionAsync();
-    smoothLayout();
     setPeriod(next);
     setOffset(0);
     setSelectedBarKey(null);
@@ -241,7 +429,6 @@ export function useProgressStats() {
 
   const handleStepPeriod = useCallback((delta: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    smoothLayout();
     setOffset((prev) => Math.min(0, prev + delta));
     setSelectedBarKey(null);
     setSelectedCalendarDate(null);
@@ -249,36 +436,70 @@ export function useProgressStats() {
 
   const handleSelectBar = useCallback((key: string | null) => {
     Haptics.selectionAsync();
-    smoothLayout();
     setSelectedBarKey(key);
   }, []);
 
   const handleSelectCalendarDay = useCallback((dateStr: string | null) => {
     Haptics.selectionAsync();
-    smoothLayout();
     setSelectedCalendarDate((prev) => (prev === dateStr ? null : dateStr));
   }, []);
 
   const handleToggleHabitsSort = useCallback(() => {
     Haptics.selectionAsync();
-    smoothLayout();
     setHabitsSortAsc((prev) => !prev);
   }, []);
 
   const handleToggleCompletionInfo = useCallback(() => {
-    smoothLayout();
     setIsCompletionInfoOpen((v) => !v);
   }, []);
 
-  const handleToggleCard = useCallback((cardId: ProgressCardId) => {
-    Haptics.selectionAsync();
-    setVisibleCards((prev) => ({ ...prev, [cardId]: !prev[cardId] }));
-  }, []);
+  const handleToggleCard = useCallback(
+    (cardId: ProgressCardId) => {
+      Haptics.selectionAsync();
+      const next = { ...visibleCards, [cardId]: !visibleCards[cardId] };
+      updateSetting('statsVisibleCards', next);
+    },
+    [visibleCards, updateSetting]
+  );
+
+  const handleReorderCards = useCallback(
+    (reorderedSubset: ProgressCardId[]) => {
+      const currentFull =
+        statsCardOrder.length > 0
+          ? (statsCardOrder as ProgressCardId[])
+          : DEFAULT_CARD_ORDER;
+      const subsetSet = new Set(reorderedSubset);
+      let subIdx = 0;
+      const nextFull: ProgressCardId[] = [];
+      const seen = new Set<ProgressCardId>();
+
+      for (const id of currentFull) {
+        if (subsetSet.has(id)) {
+          const replacement = reorderedSubset[subIdx++];
+          if (replacement && !seen.has(replacement)) {
+            seen.add(replacement);
+            nextFull.push(replacement);
+          }
+        } else if (!seen.has(id)) {
+          seen.add(id);
+          nextFull.push(id);
+        }
+      }
+      for (const id of reorderedSubset) {
+        if (!seen.has(id)) {
+          seen.add(id);
+          nextFull.push(id);
+        }
+      }
+      updateSetting('statsCardOrder', nextFull);
+    },
+    [statsCardOrder, updateSetting]
+  );
 
   const handleResetCards = useCallback(() => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setVisibleCards(DEFAULT_CARD_VISIBILITY);
-  }, []);
+    updateSettingsMany({ statsVisibleCards: {}, statsCardOrder: [] });
+  }, [updateSettingsMany]);
 
   const handlePressHabit = useCallback(
     (habit: HabitWithStatus) => {
@@ -286,6 +507,17 @@ export function useProgressStats() {
       openHabitSheet(habit);
     },
     [openHabitSheet]
+  );
+
+  const handlePressHighlight = useCallback(
+    (item: HighlightItem) => {
+      if (item.habit) {
+        handlePressHabit(item.habit);
+      } else if (item.dayKey) {
+        handleSelectBar(item.dayKey);
+      }
+    },
+    [handlePressHabit, handleSelectBar]
   );
 
   const analytics: ProgressAnalyticsData = useMemo(() => {
@@ -351,6 +583,20 @@ export function useProgressStats() {
 
     const periodDays = eachDayOfInterval({ start: periodStart, end: periodEnd });
     const prevDays = eachDayOfInterval({ start: prevStart, end: prevEnd });
+
+    const extra = computeExtraProgressAnalytics({
+      habits,
+      periodStart,
+      periodEnd,
+      prevStart,
+      prevEnd,
+      today,
+      periodDays,
+      allLogs,
+      categories: habitCategories,
+      weeklyReflections,
+      isHabitDueOnDate,
+    });
 
     // Current overall streak
     let currentStreak = 0;
@@ -455,6 +701,7 @@ export function useProgressStats() {
     });
 
     // Previous period totals (overall + per habit)
+    
     let prevDone = 0;
     let prevDue = 0;
     let hasPreviousData = false;
@@ -540,6 +787,7 @@ export function useProgressStats() {
           dueCount: dueHabits.length,
           isToday: isSameDay(d, today),
           isFuture,
+          hasEventDot: extra.changedDateSet.has(dStr),
         };
       });
     } else if (period === 'month') {
@@ -557,11 +805,13 @@ export function useProgressStats() {
         let cDue = 0;
         let hasToday = false;
         let allFuture = true;
+        let hasDot = false;
         chunk.forEach((d) => {
+          const dStr = format(d, 'yyyy-MM-dd');
+          if (extra.changedDateSet.has(dStr)) hasDot = true;
           if (isSameDay(d, today)) hasToday = true;
           if (!isAfter(d, today)) {
             allFuture = false;
-            const dStr = format(d, 'yyyy-MM-dd');
             const dueHabits = habits.filter((h) => isHabitDueOnDate(h, d));
             cDue += dueHabits.length;
             dueHabits.forEach((h) => {
@@ -580,6 +830,7 @@ export function useProgressStats() {
           dueCount: cDue,
           isToday: hasToday,
           isFuture: allFuture,
+          hasEventDot: hasDot,
         });
       }
     } else {
@@ -589,10 +840,12 @@ export function useProgressStats() {
         let mDone = 0;
         let mDue = 0;
         let allFuture = true;
+        let hasDot = false;
         mDays.forEach((d) => {
+          const dStr = format(d, 'yyyy-MM-dd');
+          if (extra.changedDateSet.has(dStr)) hasDot = true;
           if (!isAfter(d, today)) {
             allFuture = false;
-            const dStr = format(d, 'yyyy-MM-dd');
             const dueHabits = habits.filter((h) => isHabitDueOnDate(h, d));
             mDue += dueHabits.length;
             dueHabits.forEach((h) => {
@@ -608,6 +861,7 @@ export function useProgressStats() {
           dueCount: mDue,
           isToday: m.getMonth() === today.getMonth() && m.getFullYear() === today.getFullYear(),
           isFuture: allFuture,
+          hasEventDot: hasDot,
         };
       });
     }
@@ -749,27 +1003,63 @@ export function useProgressStats() {
         ? 'Complete habits to reveal your strongest weekdays'
         : `Best on ${weekdayFullNames[bestWdIdx]} · toughest on ${weekdayFullNames[worstWdIdx]}`;
 
-    // Highlights
+    // Highlights (All 4 analytical insights matching reference UI)
     const highlights: HighlightItem[] = [];
-    if (habitRows.length > 0) {
-      const sortedAsc = [...habitRows].sort((a, b) => a.percentage - b.percentage);
-      const lowest = sortedAsc[0];
-      const highest = sortedAsc[sortedAsc.length - 1];
+    if (rankedHabitsRaw.length > 0) {
+      const byConsistencyDesc = [...rankedHabitsRaw].sort(
+        (a, b) => b.percentage - a.percentage || b.doneCount - a.doneCount
+      );
+      const best = byConsistencyDesc[0];
+      highlights.push({
+        id: 'consistent',
+        type: 'consistent',
+        label: 'Most consistent',
+        title: best.habit.title,
+        valueLabel: `${best.percentage}%`,
+        habit: best.habit,
+      });
 
-      if (lowest.percentage < 60) {
+      const improved = [...habitMapPoints]
+        .filter((p) => p.deltaPct > 0)
+        .sort((a, b) => b.deltaPct - a.deltaPct)[0];
+      if (improved) {
         highlights.push({
-          habit: lowest.habit,
-          type: 'attention',
-          label: 'Needs attention',
-          percentage: lowest.percentage,
+          id: 'improved',
+          type: 'improved',
+          label: 'Most improved',
+          title: improved.habit.title,
+          valueLabel: `+${improved.deltaPct} pts`,
+          habit: improved.habit,
         });
       }
-      if (highest.percentage >= 75 && highest.habit.id !== lowest.habit.id) {
+
+      const activeBarsForBest = dayBars.filter((b) => !b.isFuture && b.dueCount > 0 && b.percentage > 0);
+      if (activeBarsForBest.length > 0) {
+        const strongest = [...activeBarsForBest].sort(
+          (a, b) => b.percentage - a.percentage || b.completedCount - a.completedCount
+        )[0];
         highlights.push({
-          habit: highest.habit,
-          type: 'top',
-          label: 'Top performer',
-          percentage: highest.percentage,
+          id: 'strongest_day',
+          type: 'strongest_day',
+          label: 'Strongest day',
+          title: period === 'week' ? FULL_DAY_MAP[strongest.label] || strongest.label : strongest.label,
+          valueLabel: `${strongest.percentage}%`,
+          dayKey: strongest.key,
+        });
+      }
+
+      const byAttention = [...rankedHabitsRaw].sort(
+        (a, b) => a.percentage - b.percentage || b.dueCount - a.dueCount
+      );
+      const lowest = byAttention.find((h) => h.habit.id !== best.habit.id) || byAttention[0];
+      if (lowest && (lowest.habit.id !== best.habit.id || lowest.percentage < 80)) {
+        highlights.push({
+          id: 'attention',
+          type: 'attention',
+          label: 'Needs attention',
+          title: lowest.habit.title,
+          valueLabel: `${lowest.percentage}%`,
+          habit: lowest.habit,
         });
       }
     }
@@ -831,8 +1121,16 @@ export function useProgressStats() {
       weekdaySummary,
       rankedHabits,
       highlights,
+      byTheNumbers: extra.byTheNumbers,
+      timeInvested: extra.timeInvested,
+      heldTheLine: extra.heldTheLine,
+      whenYouShowUp: extra.whenYouShowUp,
+      categoriesBreakdown: extra.categoriesBreakdown,
+      milestones: extra.milestones,
+      whatChanged: extra.whatChanged,
+      inYourWords: extra.inYourWords,
     };
-  }, [habits, period, offset, habitsSortAsc]);
+  }, [habits, period, offset, habitsSortAsc, habitCategories, weeklyReflections]);
 
   return {
     period,
@@ -841,6 +1139,7 @@ export function useProgressStats() {
     selectedCalendarDate,
     habitsSortAsc,
     visibleCards,
+    orderedPeriodCardIds,
     isCustomizeOpen,
     setIsCustomizeOpen,
     isCompletionInfoOpen,
@@ -851,7 +1150,9 @@ export function useProgressStats() {
     handleToggleHabitsSort,
     handleToggleCompletionInfo,
     handleToggleCard,
+    handleReorderCards,
     handleResetCards,
     handlePressHabit,
+    handlePressHighlight,
   };
 }

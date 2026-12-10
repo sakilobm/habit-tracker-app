@@ -1,21 +1,56 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity, Modal, Switch } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Text } from '../common/ThemedText';
 import { Ionicons } from '@expo/vector-icons';
-import { HabitWithStatus } from '../../types/habit';
-import { HighlightItem, ProgressCardId } from '../../features/stats/hooks/useProgressStats';
+import { HighlightItem } from '../../features/stats/hooks/useProgressStats';
 
 interface ProgressHighlightsCardProps {
   highlights: HighlightItem[];
-  onPressHabit: (habit: HabitWithStatus) => void;
+  onPressHighlight: (item: HighlightItem) => void;
 }
 
+const HIGHLIGHT_META: Record<
+  HighlightItem['type'],
+  {
+    icon: keyof typeof Ionicons.glyphMap;
+    bg: string;
+    iconColor: string;
+    valColor: string;
+  }
+> = {
+  consistent: {
+    icon: 'ribbon-outline',
+    bg: '#E8F5EC',
+    iconColor: '#15803D',
+    valColor: '#15803D',
+  },
+  improved: {
+    icon: 'trending-up-outline',
+    bg: '#EBF1FD',
+    iconColor: '#2563EB',
+    valColor: '#2563EB',
+  },
+  strongest_day: {
+    icon: 'calendar-outline',
+    bg: '#EEF0FE',
+    iconColor: '#7C83FD',
+    valColor: '#7C83FD',
+  },
+  attention: {
+    icon: 'alert-circle-outline',
+    bg: '#F6EAE2',
+    iconColor: '#9A5B25',
+    valColor: '#9A5B25',
+  },
+};
+
 /**
- * Progress Card 6: Highlights ("Needs attention" & "Top performer" callouts)
+ * Progress Highlights Card
+ * Always renders all relevant highlights: Most consistent, Most improved, Strongest day, Needs attention.
  */
-export const ProgressHighlightsCard: React.FC<ProgressHighlightsCardProps> = ({
+export const ProgressHighlightsCard: React.FC<ProgressHighlightsCardProps> = React.memo(({
   highlights,
-  onPressHabit,
+  onPressHighlight,
 }) => {
   if (highlights.length === 0) return null;
 
@@ -24,104 +59,35 @@ export const ProgressHighlightsCard: React.FC<ProgressHighlightsCardProps> = ({
       <Text style={styles.cardTitle}>Highlights</Text>
 
       {highlights.map((item) => {
-        const isAttention = item.type === 'attention';
+        const meta = HIGHLIGHT_META[item.type] ?? HIGHLIGHT_META.consistent;
         return (
           <TouchableOpacity
-            key={`${item.type}-${item.habit.id}`}
+            key={item.id}
             style={styles.row}
-            onPress={() => onPressHabit(item.habit)}
+            onPress={() => onPressHighlight(item)}
             activeOpacity={0.75}
           >
-            <View style={[styles.iconBox, isAttention ? styles.iconBoxWarm : styles.iconBoxGreen]}>
-              <Ionicons
-                name={isAttention ? 'alert-circle-outline' : 'trophy-outline'}
-                size={20}
-                color={isAttention ? '#9A5B25' : '#15803D'}
-              />
+            <View style={[styles.iconBox, { backgroundColor: meta.bg }]}>
+              <Ionicons name={meta.icon} size={20} color={meta.iconColor} />
             </View>
 
             <View style={styles.textCol}>
               <Text style={styles.label}>{item.label}</Text>
               <Text style={styles.habitTitle} numberOfLines={1}>
-                {item.habit.title}
+                {item.title}
               </Text>
             </View>
 
             <View style={styles.rightCol}>
-              <Text style={[styles.pctText, isAttention ? styles.pctWarm : styles.pctGreen]}>
-                {item.percentage}%
-              </Text>
-              <Ionicons name="chevron-forward" size={16} color="#64748B" />
+              <Text style={[styles.pctText, { color: meta.valColor }]}>{item.valueLabel}</Text>
+              <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
             </View>
           </TouchableOpacity>
         );
       })}
     </View>
   );
-};
-
-interface CustomizeCardsModalProps {
-  visible: boolean;
-  visibleCards: Record<ProgressCardId, boolean>;
-  onToggleCard: (id: ProgressCardId) => void;
-  onReset: () => void;
-  onClose: () => void;
-}
-
-const CARD_OPTIONS: { id: ProgressCardId; label: string }[] = [
-  { id: 'streak', label: 'Current streak' },
-  { id: 'completion', label: 'Completion ring' },
-  { id: 'pace', label: 'Pace & projection' },
-  { id: 'dayByDay', label: 'Day / Week chart' },
-  { id: 'calendar', label: 'Month calendar' },
-  { id: 'habitsByDay', label: 'Habits by day matrix' },
-  { id: 'dayMix', label: 'Day mix' },
-  { id: 'habitMap', label: 'Habit map' },
-  { id: 'bounceBack', label: 'Bounce back' },
-  { id: 'byWeekday', label: 'By weekday' },
-  { id: 'habitsRanked', label: 'Habits breakdown' },
-  { id: 'highlights', label: 'Highlights' },
-];
-
-/**
- * Bottom sheet modal to show/hide Progress cards.
- */
-export const CustomizeCardsModal: React.FC<CustomizeCardsModalProps> = ({
-  visible,
-  visibleCards,
-  onToggleCard,
-  onReset,
-  onClose,
-}) => (
-  <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-    <TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={onClose}>
-      <TouchableOpacity style={styles.modalSheet} activeOpacity={1}>
-        <View style={styles.modalHeader}>
-          <Text style={styles.modalTitle}>Customize cards</Text>
-          <TouchableOpacity onPress={onReset}>
-            <Text style={styles.resetText}>Reset</Text>
-          </TouchableOpacity>
-        </View>
-
-        {CARD_OPTIONS.map((opt) => (
-          <View key={opt.id} style={styles.toggleRow}>
-            <Text style={styles.toggleLabel}>{opt.label}</Text>
-            <Switch
-              value={visibleCards[opt.id]}
-              onValueChange={() => onToggleCard(opt.id)}
-              trackColor={{ false: '#E2E8F0', true: '#7C83FD' }}
-              thumbColor="#FFFFFF"
-            />
-          </View>
-        ))}
-
-        <TouchableOpacity style={styles.doneBtn} onPress={onClose} activeOpacity={0.85}>
-          <Text style={styles.doneBtnText}>Done</Text>
-        </TouchableOpacity>
-      </TouchableOpacity>
-    </TouchableOpacity>
-  </Modal>
-);
+});
 
 const styles = StyleSheet.create({
   card: {
@@ -146,7 +112,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 6,
+    paddingVertical: 8,
   },
   iconBox: {
     width: 42,
@@ -155,95 +121,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  iconBoxWarm: {
-    backgroundColor: '#F6EAE2',
-  },
-  iconBoxGreen: {
-    backgroundColor: '#DCFCE7',
-  },
   textCol: {
     flex: 1,
     marginLeft: 12,
-    marginRight: 8,
   },
   label: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '500',
     color: '#64748B',
+    marginBottom: 1,
   },
   habitTitle: {
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#0F172A',
-    marginTop: 1,
   },
   rightCol: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
   pctText: {
-    fontSize: 14.5,
-    fontWeight: '700',
-  },
-  pctWarm: {
-    color: '#9A5B25',
-  },
-  pctGreen: {
-    color: '#15803D',
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.35)',
-    justifyContent: 'flex-end',
-  },
-  modalSheet: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    padding: 20,
-    paddingBottom: 32,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  resetText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#7C83FD',
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-  },
-  toggleLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#1E293B',
-  },
-  doneBtn: {
-    backgroundColor: '#7C83FD',
-    borderRadius: 16,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginTop: 18,
-  },
-  doneBtnText: {
-    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '700',
   },
 });
-

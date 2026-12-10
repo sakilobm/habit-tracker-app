@@ -1,7 +1,9 @@
 import React from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Text } from '../common/ThemedText';
+import Svg, { Line } from 'react-native-svg';
 import { DayBarItem } from '../../features/stats/hooks/useProgressStats';
+import { ACCENT_PALETTES, useSettingsStore } from '../../features/settings/stores/settingsStore';
 
 interface ProgressDayByDayCardProps {
   title?: string;
@@ -12,29 +14,35 @@ interface ProgressDayByDayCardProps {
   onSelectBar: (key: string | null) => void;
 }
 
+const BAR_TRACK_HEIGHT = 152;
+
 /**
  * Progress Card 4: Day-by-Day / Week-by-Week Vertical Capsule Bar Chart
- * Renders tall rounded capsule tracks with bottom-up progress fill and interactive tap inspection.
+ * Always renders the horizontal dotted average line at exact `averagePct%` height,
+ * plus change indicator dots under day labels when habits started/changed on that day.
  */
 export const ProgressDayByDayCard: React.FC<ProgressDayByDayCardProps> = React.memo(({
   title = 'Day by day',
-  showDashedBaseline = false,
+  showDashedBaseline = true,
   bars,
   averagePct,
   selectedBarKey,
   onSelectBar,
 }) => {
+  const accent = ACCENT_PALETTES[useSettingsStore((s) => s.accentColor)];
   const selectedBar = bars.find((b) => b.key === selectedBarKey) || null;
   const barWidth = bars.length > 8 ? 14 : 24;
 
+  const clampedAvg = Math.max(0, Math.min(100, averagePct));
+  const avgLineY = BAR_TRACK_HEIGHT - (clampedAvg / 100) * BAR_TRACK_HEIGHT;
+
   return (
     <View style={styles.card}>
-      {/* Header */}
       <View style={styles.headerRow}>
         <View>
           <Text style={styles.cardTitle}>{title}</Text>
           {selectedBar && (
-            <Text style={styles.selectedInfo}>
+            <Text style={[styles.selectedInfo, { color: accent.primary }]}>
               {selectedBar.label}: {selectedBar.completedCount}/{selectedBar.dueCount} done ({selectedBar.percentage}%)
             </Text>
           )}
@@ -46,9 +54,24 @@ export const ProgressDayByDayCard: React.FC<ProgressDayByDayCardProps> = React.m
         </View>
       </View>
 
-      {/* Vertical Capsule Bars */}
       <View style={styles.barsWrapper}>
-        {showDashedBaseline && <View style={styles.dashedBaseline} pointerEvents="none" />}
+        {/* Dotted Horizontal Average Reference Line overlaid across capsule bar area */}
+        {showDashedBaseline && (
+          <View style={styles.avgOverlay} pointerEvents="none">
+            <Svg width="100%" height={BAR_TRACK_HEIGHT}>
+              <Line
+                x1="0"
+                y1={avgLineY}
+                x2="100%"
+                y2={avgLineY}
+                stroke="#94A3B8"
+                strokeWidth={1.4}
+                strokeDasharray="4 4"
+              />
+            </Svg>
+          </View>
+        )}
+
         <View style={styles.barsRow}>
           {bars.map((bar) => {
             const isSelected = bar.key === selectedBarKey;
@@ -65,7 +88,7 @@ export const ProgressDayByDayCard: React.FC<ProgressDayByDayCardProps> = React.m
                   style={[
                     styles.barTrack,
                     { width: barWidth, borderRadius: barWidth / 2 },
-                    isSelected && styles.barTrackSelected,
+                    isSelected && { borderWidth: 1.5, borderColor: accent.primary },
                   ]}
                 >
                   {fillHeightPct > 0 && (
@@ -75,6 +98,7 @@ export const ProgressDayByDayCard: React.FC<ProgressDayByDayCardProps> = React.m
                         {
                           height: `${fillHeightPct}%`,
                           borderRadius: barWidth / 2,
+                          backgroundColor: accent.primary,
                         },
                       ]}
                     />
@@ -84,12 +108,16 @@ export const ProgressDayByDayCard: React.FC<ProgressDayByDayCardProps> = React.m
                 <Text
                   style={[
                     styles.barLabel,
-                    bar.isToday && styles.barLabelToday,
+                    bar.isToday && { color: accent.primary, fontWeight: '700' },
                     isSelected && styles.barLabelSelected,
                   ]}
                 >
                   {bar.label}
                 </Text>
+
+                <View style={styles.dotSlot}>
+                  {bar.hasEventDot && <View style={styles.eventDot} />}
+                </View>
               </TouchableOpacity>
             );
           })}
@@ -127,7 +155,6 @@ const styles = StyleSheet.create({
   selectedInfo: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#7C83FD',
     marginTop: 2,
   },
   avgRight: {
@@ -146,14 +173,13 @@ const styles = StyleSheet.create({
   barsWrapper: {
     position: 'relative',
   },
-  dashedBaseline: {
+  avgOverlay: {
     position: 'absolute',
-    left: 4,
-    right: 4,
-    bottom: 28,
-    borderBottomWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: '#CBD5E1',
+    top: 0,
+    left: 2,
+    right: 2,
+    height: BAR_TRACK_HEIGHT,
+    zIndex: 2,
   },
   barsRow: {
     flexDirection: 'row',
@@ -166,32 +192,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   barTrack: {
-    height: 152,
+    height: BAR_TRACK_HEIGHT,
     backgroundColor: '#EFEFF5',
     justifyContent: 'flex-end',
     overflow: 'hidden',
     marginBottom: 10,
   },
-  barTrackSelected: {
-    borderWidth: 1.5,
-    borderColor: '#7C83FD',
-  },
   barFill: {
     width: '100%',
-    backgroundColor: '#7C83FD',
   },
   barLabel: {
     fontSize: 12,
     fontWeight: '500',
     color: '#64748B',
   },
-  barLabelToday: {
-    color: '#7C83FD',
-    fontWeight: '700',
-  },
   barLabelSelected: {
     color: '#0F172A',
     fontWeight: '700',
   },
+  dotSlot: {
+    height: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  eventDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#64748B',
+  },
 });
-

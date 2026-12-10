@@ -127,6 +127,8 @@ export interface AppSettingsData {
   statsCardStyles: StatsCardStyleId[];
   statsCardWidth: StatsCardWidth;
   statsCardCorners: StatsCardCorners;
+  statsVisibleCards: Record<string, boolean>;
+  statsCardOrder: string[];
   headerCollapse: HeaderCollapseMode;
   // Nav bar
   navBarStyle: NavBarStyle;
@@ -194,6 +196,8 @@ const DEFAULT_SETTINGS: AppSettingsData = {
   statsCardStyles: ['dots'],
   statsCardWidth: 'full_width',
   statsCardCorners: 'wrapped',
+  statsVisibleCards: {},
+  statsCardOrder: [],
   headerCollapse: 'drop',
   navBarStyle: 'flat',
   navBarCurve: 'dip',
@@ -281,6 +285,12 @@ function parseSettings(raw: Record<string, string>): Partial<AppSettingsData> {
   }
   if (typeof parsed.appFont !== 'string' || !APP_FONT_IDS.has(parsed.appFont)) {
     parsed.appFont = DEFAULT_SETTINGS.appFont;
+  }
+  if (!parsed.statsVisibleCards || typeof parsed.statsVisibleCards !== 'object' || Array.isArray(parsed.statsVisibleCards)) {
+    parsed.statsVisibleCards = {};
+  }
+  if (!Array.isArray(parsed.statsCardOrder)) {
+    parsed.statsCardOrder = [];
   }
   return parsed as Partial<AppSettingsData>;
 }
