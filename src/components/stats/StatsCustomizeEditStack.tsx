@@ -1,29 +1,42 @@
-import React, { useCallback, useEffect } from 'react';
-import { View, StyleSheet, Switch, TouchableOpacity, LayoutChangeEvent } from 'react-native';
+import React, { useCallback, useEffect, useRef } from 'react';
+import {
+  View,
+  StyleSheet,
+  TouchableOpacity,
+  Pressable,
+  LayoutChangeEvent,
+} from 'react-native';
 import Animated, {
   Easing,
+  FadeIn,
   SharedValue,
   cancelAnimation,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
-  withSequence,
   withSpring,
   withTiming,
+  withRepeat,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../common/ThemedText';
-import { ACCENT_PALETTES, useSettingsStore } from '../../features/settings/stores/settingsStore';
+import {
+  ACCENT_PALETTES,
+  useSettingsStore,
+} from '../../features/settings/stores/settingsStore';
 import {
   PROGRESS_CARD_LABELS,
   ProgressCardId,
   ProgressPeriod,
 } from '../../features/stats/hooks/useProgressStats';
-import { ProgressCardRenderContext, ProgressCardRenderer } from './ProgressCardRenderer';
+import {
+  ProgressCardRenderContext,
+  ProgressCardRenderer,
+} from './ProgressCardRenderer';
 
-const ITEM_GAP = 14;
+const ITEM_GAP = 4;
 const SPRING_CONFIG = { damping: 24, stiffness: 320, mass: 0.55 };
 
 interface BannerProps {
@@ -34,7 +47,7 @@ interface BannerProps {
 }
 
 /**
- * Sticky accent edit-mode banner shown beneath the Progress header when customizing cards.
+ * Sticky accent edit-mode banner with the curved rounded sheet lip matching the Progress customize UI.
  */
 export const StatsEditBanner: React.FC<BannerProps> = React.memo(
   ({ period, enabledCount, totalCount, onDone }) => {
@@ -42,28 +55,57 @@ export const StatsEditBanner: React.FC<BannerProps> = React.memo(
     const accent = ACCENT_PALETTES[accentColor];
 
     return (
-      <View style={[styles.banner, { backgroundColor: accent.primary }]}>
-        <View style={styles.bannerLeft}>
-          <Ionicons name="grid-outline" size={16} color="#FFFFFF" />
-          <Text style={styles.bannerText}>
-            Edit {period} cards · {enabledCount} of {totalCount} on
-          </Text>
+      <Animated.View
+        entering={FadeIn.duration(200)}
+        style={[styles.bannerOuter, { backgroundColor: accent.primary }]}
+      >
+        <View style={styles.bannerRow}>
+          <View style={styles.bannerLeft}>
+            <Ionicons name="grid-outline" size={16} color="#FFFFFF" />
+            <Text style={styles.bannerText}>
+              Edit {period} cards · {enabledCount} of {totalCount} on
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.doneBtn}
+            onPress={onDone}
+            activeOpacity={0.85}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Text style={[styles.doneBtnText, { color: accent.primary }]}>Done</Text>
+          </TouchableOpacity>
         </View>
-        <TouchableOpacity
-          style={styles.doneBtn}
-          onPress={onDone}
-          activeOpacity={0.85}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Text style={[styles.doneBtnText, { color: accent.primary }]}>Done</Text>
-        </TouchableOpacity>
-      </View>
+        <View style={styles.curvedSheetLip} />
+      </Animated.View>
     );
   }
 );
 
 /**
- * 6-dot tactile drag grip matching the mobile OS edit-mode handle.
+ * Zero-overhead pill toggle (no extra Reanimated worklet registration per card).
+ */
+const FastPillToggle: React.FC<{
+  value: boolean;
+  accentColor: string;
+  onToggle: () => void;
+}> = React.memo(({ value, accentColor, onToggle }) => (
+  <Pressable
+    onPress={onToggle}
+    hitSlop={8}
+    style={[
+      styles.pillTrack,
+      {
+        backgroundColor: value ? accentColor : '#CBD5E1',
+        alignItems: value ? 'flex-end' : 'flex-start',
+      },
+    ]}
+  >
+    <View style={styles.pillThumb} />
+  </Pressable>
+));
+
+/**
+ * 6-dot tactile drag grip matching the Progress edit-mode handle.
  */
 const SixDotGrip: React.FC = React.memo(() => (
   <View style={styles.gripGrid} accessibilityLabel="Drag to reorder">
@@ -79,10 +121,12 @@ const SixDotGrip: React.FC = React.memo(() => (
 interface CardRowProps {
   cardId: ProgressCardId;
   index: number;
+  isEditMode: boolean;
   enabled: boolean;
   accentPrimary: string;
   ctx: ProgressCardRenderContext;
-  wobbleSv: SharedValue<number>;
+  floatClockSv: SharedValue<number>;
+  floatAmpSv: SharedValue<number>;
   naturalOrderSv: SharedValue<ProgressCardId[]>;
   slotsSv: SharedValue<ProgressCardId[]>;
   heightsSv: SharedValue<Record<string, number>>;
@@ -95,14 +139,16 @@ interface CardRowProps {
   onDragEndCommit: (nextOrder: ProgressCardId[]) => void;
 }
 
-const EditableStatsCardRow: React.FC<CardRowProps> = React.memo(
+const UnifiedStatsCardRow: React.FC<CardRowProps> = React.memo(
   ({
     cardId,
     index,
+    isEditMode,
     enabled,
     accentPrimary,
     ctx,
-    wobbleSv,
+    floatClockSv,
+    floatAmpSv,
     naturalOrderSv,
     slotsSv,
     heightsSv,
@@ -116,10 +162,11 @@ const EditableStatsCardRow: React.FC<CardRowProps> = React.memo(
   }) => {
     const handleLayout = useCallback(
       (e: LayoutChangeEvent) => {
+        if (!isEditMode) return;
         const h = e.nativeEvent.layout.height;
         if (h > 0) onMeasureHeight(cardId, h);
       },
-      [cardId, onMeasureHeight]
+      [cardId, isEditMode, onMeasureHeight]
     );
 
     const handleToggle = useCallback(() => {
@@ -127,6 +174,7 @@ const EditableStatsCardRow: React.FC<CardRowProps> = React.memo(
     }, [cardId, onToggleCard]);
 
     const panGesture = Gesture.Pan()
+      .enabled(isEditMode)
       .minDistance(2)
       .onStart(() => {
         'worklet';
@@ -177,10 +225,20 @@ const EditableStatsCardRow: React.FC<CardRowProps> = React.memo(
       .onEnd(() => {
         'worklet';
         const finalOrder = [...slotsSv.value];
+        const prevOrder = naturalOrderSv.value;
+        let didChange = finalOrder.length !== prevOrder.length;
+        if (!didChange) {
+          for (let i = 0; i < finalOrder.length; i++) {
+            if (finalOrder[i] !== prevOrder[i]) {
+              didChange = true;
+              break;
+            }
+          }
+        }
         naturalOrderSv.value = finalOrder;
         activeIdSv.value = null;
         dragTranslationYSv.value = 0;
-        runOnJS(onDragEndCommit)(finalOrder);
+        runOnJS(onDragEndCommit)(didChange ? finalOrder : prevOrder);
       })
       .onFinalize(() => {
         'worklet';
@@ -193,9 +251,10 @@ const EditableStatsCardRow: React.FC<CardRowProps> = React.memo(
         }
       });
 
-    const rotDir = index % 2 === 0 ? 1 : -1;
-    const xDir = index % 3 === 0 ? -1 : 1;
-    const yDir = index % 2 === 0 ? -1 : 1;
+    // Staggered wave phases for slow continuous boat-on-sea rocking motion
+    const phaseY = index * 0.65;
+    const phaseX = index * 0.85;
+    const phaseRot = index * 1.1;
 
     const animatedStyle = useAnimatedStyle(() => {
       const isActive = activeIdSv.value === cardId;
@@ -204,21 +263,15 @@ const EditableStatsCardRow: React.FC<CardRowProps> = React.memo(
       if (isActive) {
         return {
           zIndex: 999,
-          elevation: 12,
-          shadowColor: '#0F172A',
-          shadowOpacity: 0.16,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: 8 },
           transform: [
             { translateX: 0 },
             { translateY: dragTranslationYSv.value },
             { rotate: '0deg' },
-            { scale: withSpring(1.02, SPRING_CONFIG) },
+            { scale: 1.02 },
           ],
         };
       }
 
-      let shiftY = 0;
       if (isAnyDragging) {
         const naturalOrder = naturalOrderSv.value;
         const slots = slotsSv.value;
@@ -233,62 +286,74 @@ const EditableStatsCardRow: React.FC<CardRowProps> = React.memo(
           if (slots[i] === cardId) break;
           tgtY += (heights[slots[i]] ?? 220) + ITEM_GAP;
         }
-        shiftY = tgtY - natY;
+        const shiftY = tgtY - natY;
+        return {
+          zIndex: 1,
+          transform: [
+            { translateX: 0 },
+            { translateY: withSpring(shiftY, SPRING_CONFIG) },
+            { rotate: '0deg' },
+            { scale: 1 },
+          ],
+        };
       }
 
-      const w = wobbleSv.value;
+      const amp = floatAmpSv.value;
+      if (amp > 0.001) {
+        const theta = floatClockSv.value * Math.PI * 2;
+        return {
+          zIndex: 1,
+          transform: [
+            { translateX: Math.sin(theta * 0.5 + phaseX) * 1.6 * amp },
+            { translateY: Math.sin(theta + phaseY) * 2.8 * amp },
+            { rotate: `${Math.sin(theta * 0.5 + phaseRot) * 0.72 * amp}deg` },
+            { scale: 1 },
+          ],
+        };
+      }
+
       return {
         zIndex: 1,
-        elevation: 0,
-        shadowOpacity: 0,
         transform: [
-          { translateX: w * xDir * 2.4 },
-          {
-            translateY:
-              (isAnyDragging ? withSpring(shiftY, SPRING_CONFIG) : 0) +
-              w * yDir * 1.4,
-          },
-          { rotate: `${w * rotDir * 1.0}deg` },
+          { translateX: 0 },
+          { translateY: 0 },
+          { rotate: '0deg' },
           { scale: 1 },
         ],
       };
-    }, [cardId, rotDir, xDir, yDir]);
+    });
 
     const cardLabel =
-      cardId === 'dayByDay'
-        ? ctx.period === 'week'
-          ? 'Day by day'
-          : ctx.period === 'month'
-            ? 'Week by week'
-            : 'Month by month'
-        : PROGRESS_CARD_LABELS[cardId];
+      cardId === 'dayByDay' ? 'Trend' : PROGRESS_CARD_LABELS[cardId];
 
     return (
       <Animated.View
         onLayout={handleLayout}
-        style={[styles.editCardShell, !enabled && styles.editCardDisabled, animatedStyle]}
+        style={[isEditMode ? styles.editCardShell : styles.viewCardShell, animatedStyle]}
       >
-        <View style={styles.editTopRow}>
-          <Text style={styles.editCardTitle}>{cardLabel}</Text>
-          <View style={styles.editControlsRight}>
-            <Switch
-              value={enabled}
-              onValueChange={handleToggle}
-              trackColor={{ false: '#E2E8F0', true: accentPrimary }}
-              thumbColor="#FFFFFF"
-              ios_backgroundColor="#E2E8F0"
-            />
-            <GestureDetector gesture={panGesture}>
-              <View style={styles.gripHitArea} collapsable={false}>
-                <SixDotGrip />
-              </View>
-            </GestureDetector>
+        {isEditMode && (
+          <View style={styles.editTopRow}>
+            <Text style={[styles.editCardTitle, !enabled && styles.editCardTitleDisabled]}>
+              {cardLabel}
+            </Text>
+            <View style={styles.editControlsRight}>
+              <FastPillToggle
+                value={enabled}
+                accentColor={accentPrimary}
+                onToggle={handleToggle}
+              />
+              <GestureDetector gesture={panGesture}>
+                <View style={styles.gripHitArea} collapsable={false}>
+                  <SixDotGrip />
+                </View>
+              </GestureDetector>
+            </View>
           </View>
-        </View>
+        )}
 
         <View
-          pointerEvents="none"
-          style={[styles.innerPreviewWrap, !enabled && { opacity: 0.42 }]}
+          pointerEvents={isEditMode ? 'none' : 'auto'}
+          style={isEditMode && !enabled ? styles.disabledPreview : undefined}
         >
           <ProgressCardRenderer cardId={cardId} ctx={ctx} />
         </View>
@@ -298,6 +363,7 @@ const EditableStatsCardRow: React.FC<CardRowProps> = React.memo(
 );
 
 interface StackProps {
+  isEditMode: boolean;
   orderedCardIds: ProgressCardId[];
   visibleCards: Record<ProgressCardId, boolean>;
   ctx: ProgressCardRenderContext;
@@ -307,11 +373,13 @@ interface StackProps {
 }
 
 /**
- * In-place wobbling + GPU-driven Reanimated drag-and-drop card customizer stack.
- * Smooth 60/120 FPS UI-thread positioning without JS thread blocking or LayoutAnimation.
+ * Persistent zero-unmount Progress card stack supporting both View Mode and Edit Mode.
+ * Keeping cards mounted eliminates SVG unmount/remount lag when entering or exiting Customize mode,
+ * while driving calm boat-on-sea floating and drag-and-drop completely on the UI thread.
  */
 export const StatsCustomizeEditStack: React.FC<StackProps> = React.memo(
   ({
+    isEditMode,
     orderedCardIds,
     visibleCards,
     ctx,
@@ -322,7 +390,9 @@ export const StatsCustomizeEditStack: React.FC<StackProps> = React.memo(
     const accentColor = useSettingsStore((s) => s.accentColor);
     const accent = ACCENT_PALETTES[accentColor];
 
-    const wobbleSv = useSharedValue(0);
+    const heightsMapRef = useRef<Record<string, number>>({});
+    const floatClockSv = useSharedValue(0);
+    const floatAmpSv = useSharedValue(0);
     const naturalOrderSv = useSharedValue<ProgressCardId[]>(orderedCardIds);
     const slotsSv = useSharedValue<ProgressCardId[]>(orderedCardIds);
     const heightsSv = useSharedValue<Record<string, number>>({});
@@ -337,34 +407,37 @@ export const StatsCustomizeEditStack: React.FC<StackProps> = React.memo(
     }, [orderedCardIds, activeIdSv, naturalOrderSv, slotsSv]);
 
     useEffect(() => {
-      // Single tactile readiness shake on enter, then settle cleanly at 0
-      wobbleSv.value = 0;
-      wobbleSv.value = withSequence(
-        withTiming(1, { duration: 65, easing: Easing.out(Easing.quad) }),
-        withTiming(-1, { duration: 90, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0.6, { duration: 85, easing: Easing.inOut(Easing.sin) }),
-        withTiming(-0.35, { duration: 75, easing: Easing.inOut(Easing.sin) }),
-        withSpring(0, { damping: 14, stiffness: 260, mass: 0.6 })
-      );
+      if (isEditMode) {
+        floatClockSv.value = 0;
+        floatClockSv.value = withRepeat(
+          withTiming(2, { duration: 5400, easing: Easing.linear }),
+          -1,
+          false
+        );
+        floatAmpSv.value = withTiming(1, {
+          duration: 340,
+          easing: Easing.out(Easing.cubic),
+        });
+      } else {
+        floatAmpSv.value = withTiming(0, { duration: 160 });
+        cancelAnimation(floatClockSv);
+        activeIdSv.value = null;
+        dragTranslationYSv.value = 0;
+      }
       return () => {
-        cancelAnimation(wobbleSv);
+        cancelAnimation(floatClockSv);
       };
-    }, [wobbleSv]);
+    }, [isEditMode, floatClockSv, floatAmpSv, activeIdSv, dragTranslationYSv]);
 
-    const handleMeasureHeight = useCallback(
-      (id: ProgressCardId, height: number) => {
-        const curr = heightsSv.value;
-        if (Math.abs((curr[id] ?? 0) - height) > 1) {
-          heightsSv.value = { ...curr, [id]: height };
-        }
-      },
-      [heightsSv]
-    );
+    const handleMeasureHeight = useCallback((id: ProgressCardId, height: number) => {
+      heightsMapRef.current[id] = height;
+    }, []);
 
     const handleDragStart = useCallback(() => {
+      heightsSv.value = { ...heightsMapRef.current };
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       onDragActiveChange(true);
-    }, [onDragActiveChange]);
+    }, [heightsSv, onDragActiveChange]);
 
     const handleDragSwapHaptic = useCallback(() => {
       Haptics.selectionAsync();
@@ -380,27 +453,34 @@ export const StatsCustomizeEditStack: React.FC<StackProps> = React.memo(
 
     return (
       <View style={styles.stackWrap}>
-        {orderedCardIds.map((cardId, idx) => (
-          <EditableStatsCardRow
-            key={cardId}
-            cardId={cardId}
-            index={idx}
-            enabled={Boolean(visibleCards[cardId])}
-            accentPrimary={accent.primary}
-            ctx={ctx}
-            wobbleSv={wobbleSv}
-            naturalOrderSv={naturalOrderSv}
-            slotsSv={slotsSv}
-            heightsSv={heightsSv}
-            activeIdSv={activeIdSv}
-            dragTranslationYSv={dragTranslationYSv}
-            onToggleCard={onToggleCard}
-            onMeasureHeight={handleMeasureHeight}
-            onDragStart={handleDragStart}
-            onDragSwapHaptic={handleDragSwapHaptic}
-            onDragEndCommit={handleDragEndCommit}
-          />
-        ))}
+        {orderedCardIds.map((cardId, idx) => {
+          const enabled = Boolean(visibleCards[cardId]);
+          if (!isEditMode && !enabled) return null;
+
+          return (
+            <UnifiedStatsCardRow
+              key={cardId}
+              cardId={cardId}
+              index={idx}
+              isEditMode={isEditMode}
+              enabled={enabled}
+              accentPrimary={accent.primary}
+              ctx={ctx}
+              floatClockSv={floatClockSv}
+              floatAmpSv={floatAmpSv}
+              naturalOrderSv={naturalOrderSv}
+              slotsSv={slotsSv}
+              heightsSv={heightsSv}
+              activeIdSv={activeIdSv}
+              dragTranslationYSv={dragTranslationYSv}
+              onToggleCard={onToggleCard}
+              onMeasureHeight={handleMeasureHeight}
+              onDragStart={handleDragStart}
+              onDragSwapHaptic={handleDragSwapHaptic}
+              onDragEndCommit={handleDragEndCommit}
+            />
+          );
+        })}
       </View>
     );
   }
@@ -424,12 +504,16 @@ export const StatsCustomizeButton: React.FC<{ onPress: () => void }> = React.mem
 ));
 
 const styles = StyleSheet.create({
-  banner: {
+  bannerOuter: {
+    width: '100%',
+  },
+  bannerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingTop: 10,
+    paddingBottom: 12,
   },
   bannerLeft: {
     flexDirection: 'row',
@@ -451,28 +535,31 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: '700',
   },
+  curvedSheetLip: {
+    height: 16,
+    backgroundColor: '#F6F7FB',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+  },
   stackWrap: {
     width: '100%',
   },
-  editCardShell: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    paddingTop: 12,
-    paddingHorizontal: 12,
-    paddingBottom: 2,
-    marginBottom: ITEM_GAP,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+  viewCardShell: {
+    backgroundColor: 'transparent',
   },
-  editCardDisabled: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
+  editCardShell: {
+    backgroundColor: 'transparent',
+    paddingTop: 2,
+    marginBottom: ITEM_GAP,
+  },
+  editCardTitleDisabled: {
+    color: '#94A3B8',
   },
   editTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
     paddingBottom: 8,
   },
   editCardTitle: {
@@ -483,7 +570,25 @@ const styles = StyleSheet.create({
   editControlsRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 14,
+  },
+  pillTrack: {
+    width: 44,
+    height: 26,
+    borderRadius: 13,
+    padding: 2,
+    justifyContent: 'center',
+  },
+  pillThumb: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.16,
+    shadowRadius: 2,
+    elevation: 2,
   },
   gripHitArea: {
     paddingHorizontal: 6,
@@ -504,8 +609,8 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: '#64748B',
   },
-  innerPreviewWrap: {
-    marginBottom: -4,
+  disabledPreview: {
+    opacity: 0.42,
   },
   customizeBtn: {
     flexDirection: 'row',

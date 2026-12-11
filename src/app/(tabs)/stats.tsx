@@ -1,14 +1,17 @@
-import React, { useMemo, useState, useCallback } from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
+import React, { useMemo, useState, useCallback, useRef, useEffect, startTransition } from 'react';
+import { View, StyleSheet, ScrollView, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useProgressStats } from '../../features/stats/hooks/useProgressStats';
 import { useHabitStore } from '../../features/habits/stores/habitStore';
 import { ProgressHeader } from '../../components/stats/ProgressHeader';
-import {
-  ProgressCardRenderer,
-  ProgressCardRenderContext,
-} from '../../components/stats/ProgressCardRenderer';
+import { ProgressCardRenderContext } from '../../components/stats/ProgressCardRenderer';
 import {
   StatsCustomizeButton,
   StatsCustomizeEditStack,
@@ -18,37 +21,29 @@ import { HabitActionSheet } from '../../components/home/HabitActionSheet';
 
 /**
  * Declarative Progress / Stats View Shell (< 150 lines)
- * Renders memoized analytics cards in custom user order and an in-place
- * wobbling drag-and-drop Edit Mode backed by `useProgressStats`.
+ * Coordinates zero-unmount customization, smooth scroll-to-top transition, and analytics cards.
  */
 export default function StatsScreen() {
   const insets = useSafeAreaInsets();
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollYRef = useRef(0);
+  const enterTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const contentOpacitySv = useSharedValue(1);
   const [isDraggingCard, setIsDraggingCard] = useState(false);
 
   const {
-    period,
-    analytics,
-    selectedBarKey,
-    selectedCalendarDate,
-    habitsSortAsc,
-    visibleCards,
-    orderedPeriodCardIds,
-    isCustomizeOpen,
-    setIsCustomizeOpen,
-    isCompletionInfoOpen,
-    handleSelectPeriod,
-    handleStepPeriod,
-    handleSelectBar,
-    handleSelectCalendarDay,
-    handleToggleHabitsSort,
-    handleToggleCompletionInfo,
-    handleToggleCard,
-    handleReorderCards,
-    handlePressHabit,
-    handlePressHighlight,
+    period, analytics, selectedBarKey, selectedCalendarDate, habitsSortAsc, visibleCards,
+    orderedPeriodCardIds, isCustomizeOpen, setIsCustomizeOpen, isCompletionInfoOpen,
+    handleSelectPeriod, handleStepPeriod, handleSelectBar, handleSelectCalendarDay,
+    handleToggleHabitsSort, handleToggleCompletionInfo, handleToggleCard, handleReorderCards,
+    handlePressHabit, handlePressHighlight,
   } = useProgressStats();
 
   const { activeHabitForSheet, closeHabitSheet } = useHabitStore();
+
+  useEffect(() => () => {
+    if (enterTimerRef.current) clearTimeout(enterTimerRef.current);
+  }, []);
 
   const cardCtx = useMemo<ProgressCardRenderContext>(
     () => ({
@@ -69,16 +64,35 @@ export default function StatsScreen() {
     [orderedPeriodCardIds, visibleCards]
   );
 
+  const fadeStyle = useAnimatedStyle(() => ({ opacity: contentOpacitySv.value }));
+
+  const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrollYRef.current = e.nativeEvent.contentOffset.y;
+  }, []);
+
   const handleEnterCustomize = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setIsCustomizeOpen(true);
-  }, [setIsCustomizeOpen]);
+    if (enterTimerRef.current) clearTimeout(enterTimerRef.current);
+    const needsScroll = scrollYRef.current > 24;
+    if (needsScroll) {
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+    }
+    contentOpacitySv.value = 0.72;
+    enterTimerRef.current = setTimeout(() => {
+      startTransition(() => setIsCustomizeOpen(true));
+      contentOpacitySv.value = withTiming(1, { duration: 240, easing: Easing.out(Easing.cubic) });
+    }, needsScroll ? 180 : 0);
+  }, [contentOpacitySv, setIsCustomizeOpen]);
 
   const handleExitCustomize = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (enterTimerRef.current) clearTimeout(enterTimerRef.current);
     setIsDraggingCard(false);
-    setIsCustomizeOpen(false);
-  }, [setIsCustomizeOpen]);
+    contentOpacitySv.value = 0.78;
+    startTransition(() => setIsCustomizeOpen(false));
+    scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+    contentOpacitySv.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
+  }, [contentOpacitySv, setIsCustomizeOpen]);
 
   return (
     <View style={styles.container}>
@@ -86,35 +100,33 @@ export default function StatsScreen() {
         period={period} periodLabel={analytics.periodLabel} canGoNext={analytics.canGoNext}
         onSelectPeriod={handleSelectPeriod} onStepPeriod={handleStepPeriod}
       />
-
       {isCustomizeOpen && (
         <StatsEditBanner
           period={period} enabledCount={enabledCount}
           totalCount={orderedPeriodCardIds.length} onDone={handleExitCustomize}
         />
       )}
-
       <ScrollView
+        ref={scrollViewRef}
         scrollEnabled={!isDraggingCard}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 16) + 76 }]}
+        onScroll={handleScroll}
+        scrollEventThrottle={64}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isCustomizeOpen && styles.scrollContentEdit,
+          { paddingBottom: Math.max(insets.bottom, 16) + 76 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        {isCustomizeOpen ? (
+        <Animated.View style={fadeStyle}>
           <StatsCustomizeEditStack
-            orderedCardIds={orderedPeriodCardIds} visibleCards={visibleCards} ctx={cardCtx}
-            onToggleCard={handleToggleCard} onReorderCards={handleReorderCards}
+            isEditMode={isCustomizeOpen} orderedCardIds={orderedPeriodCardIds} visibleCards={visibleCards}
+            ctx={cardCtx} onToggleCard={handleToggleCard} onReorderCards={handleReorderCards}
             onDragActiveChange={setIsDraggingCard}
           />
-        ) : (
-          <>
-            {orderedPeriodCardIds.map((cardId) =>
-              visibleCards[cardId] ? <ProgressCardRenderer key={cardId} cardId={cardId} ctx={cardCtx} /> : null
-            )}
-            <StatsCustomizeButton onPress={handleEnterCustomize} />
-          </>
-        )}
+          {!isCustomizeOpen && <StatsCustomizeButton onPress={handleEnterCustomize} />}
+        </Animated.View>
       </ScrollView>
-
       <HabitActionSheet
         habit={activeHabitForSheet} visible={Boolean(activeHabitForSheet)}
         onClose={closeHabitSheet} onNavigateToStats={closeHabitSheet}
@@ -126,4 +138,5 @@ export default function StatsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F6F7FB' },
   scrollContent: { padding: 16 },
+  scrollContentEdit: { paddingTop: 2 },
 });
