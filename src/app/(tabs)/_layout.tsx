@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Tabs } from 'expo-router';
 import { View, StyleSheet } from 'react-native';
 import { CustomTabBar } from '../../components/common/CustomTabBar';
@@ -6,17 +6,23 @@ import { AddHabitModal } from '../../components/home/AddHabitModal';
 
 /**
  * Tab Navigation Shell
- * Integrates Routinr's custom notched tab bar with raised center + action button.
+ * Integrates custom notched tab bar with optimistic highlight + memoized callbacks.
  */
 export default function TabLayout() {
   const [isAddModalVisible, setIsAddModalVisible] = useState(false);
 
+  const handleOpenAddHabit = useCallback(() => setIsAddModalVisible(true), []);
+  const handleCloseAddHabit = useCallback(() => setIsAddModalVisible(false), []);
+
+  const renderTabBar = useCallback(
+    (props: any) => <CustomTabBar {...props} onOpenAddHabit={handleOpenAddHabit} />,
+    [handleOpenAddHabit]
+  );
+
   return (
     <View style={styles.container}>
       <Tabs
-        tabBar={(props) => (
-          <CustomTabBar {...props} onOpenAddHabit={() => setIsAddModalVisible(true)} />
-        )}
+        tabBar={renderTabBar}
         screenOptions={{
           headerShown: false,
           freezeOnBlur: true,
@@ -28,10 +34,10 @@ export default function TabLayout() {
         <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
       </Tabs>
 
-      {/* Floating Center + Action Modal */}
+      {/* Floating Center + Action Modal (unmounted cleanly when hidden) */}
       <AddHabitModal
         visible={isAddModalVisible}
-        onClose={() => setIsAddModalVisible(false)}
+        onClose={handleCloseAddHabit}
       />
     </View>
   );

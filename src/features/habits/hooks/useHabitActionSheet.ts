@@ -8,7 +8,11 @@ import { HabitWithStatus } from '../../../types/habit';
  * Encapsulates modal actions (skip, delete, complete), weekday indicators, and striped bar metrics.
  */
 export function useHabitActionSheet(habit: HabitWithStatus | null) {
-  const { skipHabit, deleteHabit, toggleHabitStatus, closeHabitSheet, setActiveHabitForStats } = useHabitStore();
+  const skipHabit = useHabitStore((s) => s.skipHabit);
+  const deleteHabit = useHabitStore((s) => s.deleteHabit);
+  const toggleHabitStatus = useHabitStore((s) => s.toggleHabitStatus);
+  const closeHabitSheet = useHabitStore((s) => s.closeHabitSheet);
+  const setActiveHabitForStats = useHabitStore((s) => s.setActiveHabitForStats);
 
   const handleSkip = useCallback(() => {
     if (!habit) return;

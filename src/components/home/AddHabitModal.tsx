@@ -14,7 +14,7 @@ interface AddHabitModalProps {
  * Add New Habit Modal (Triggered by Raised Center + Button)
  */
 export const AddHabitModal: React.FC<AddHabitModalProps> = ({ visible, onClose }) => {
-  const { addHabit } = useHabitStore();
+  const addHabit = useHabitStore((s) => s.addHabit);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [timeOfDay, setTimeOfDay] = useState<'morning' | 'afternoon' | 'evening' | 'anytime'>('morning');
@@ -27,6 +27,8 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({ visible, onClose }
     setDescription('');
     onClose();
   };
+
+  if (!visible) return null;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>

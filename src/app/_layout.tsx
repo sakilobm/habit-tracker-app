@@ -34,7 +34,7 @@ export default function RootLayout() {
             headerShown: false,
             contentStyle: { backgroundColor: '#F6F7FB' },
             animation: 'slide_from_right',
-            animationDuration: 200,
+            animationDuration: 165,
             freezeOnBlur: true,
           }}
         >

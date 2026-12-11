@@ -35,6 +35,7 @@ import {
   ProgressCardRenderContext,
   ProgressCardRenderer,
 } from './ProgressCardRenderer';
+import { useProgressiveMount } from '../../hooks/useProgressiveMount';
 
 const ITEM_GAP = 4;
 const SPRING_CONFIG = { damping: 24, stiffness: 320, mass: 0.55 };
@@ -451,9 +452,15 @@ export const StatsCustomizeEditStack: React.FC<StackProps> = React.memo(
       [onDragActiveChange, onReorderCards]
     );
 
+    const renderedCount = useProgressiveMount(orderedCardIds.length, {
+      initial: 4,
+      batchSize: 5,
+    });
+    const effectiveLimit = isEditMode ? orderedCardIds.length : renderedCount;
+
     return (
       <View style={styles.stackWrap}>
-        {orderedCardIds.map((cardId, idx) => {
+        {orderedCardIds.slice(0, effectiveLimit).map((cardId, idx) => {
           const enabled = Boolean(visibleCards[cardId]);
           if (!isEditMode && !enabled) return null;
 

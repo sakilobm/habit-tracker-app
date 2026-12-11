@@ -39,7 +39,8 @@ export default function StatsScreen() {
     handlePressHabit, handlePressHighlight,
   } = useProgressStats();
 
-  const { activeHabitForSheet, closeHabitSheet } = useHabitStore();
+  const activeHabitForSheet = useHabitStore((s) => s.activeHabitForSheet);
+  const closeHabitSheet = useHabitStore((s) => s.closeHabitSheet);
 
   useEffect(() => () => {
     if (enterTimerRef.current) clearTimeout(enterTimerRef.current);

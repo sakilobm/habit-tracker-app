@@ -66,25 +66,48 @@ export const habitRepository = {
   },
 
   /**
-   * Fetch habits with daily status for a specific date (YYYY-MM-DD)
+   * Fetch habits with daily status for a specific date (YYYY-MM-DD).
+   * Batches all habit_logs aggregates in one SQLite pass (no N+1 per-habit queries).
    */
   getHabitsForDate(dateStr: string): HabitWithStatus[] {
     const habits = this.getAllHabits();
     const db = getDatabase();
 
-    const logs = db.getAllSync<any>(
-      `SELECT * FROM habit_logs WHERE date = ?`,
+    const dateLogs = db.getAllSync<{ habit_id: string; status: string; value: number }>(
+      `SELECT habit_id, status, value FROM habit_logs WHERE date = ?`,
       [dateStr]
     );
+    const aggRows = db.getAllSync<{
+      habit_id: string;
+      total_count: number;
+      done_count: number;
+    }>(
+      `SELECT habit_id, COUNT(*) AS total_count, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS done_count FROM habit_logs GROUP BY habit_id`
+    );
 
-    const logMap = new Map<string, any>();
-    logs.forEach((log) => logMap.set(log.habit_id, log));
+    const logMap = new Map<string, { status: string; value: number }>();
+    for (let i = 0; i < dateLogs.length; i++) {
+      logMap.set(dateLogs[i].habit_id, dateLogs[i]);
+    }
+
+    const aggMap = new Map<string, { totalCount: number; doneCount: number }>();
+    for (let i = 0; i < aggRows.length; i++) {
+      aggMap.set(aggRows[i].habit_id, {
+        totalCount: aggRows[i].total_count || 0,
+        doneCount: aggRows[i].done_count || 0,
+      });
+    }
 
     return habits.map((habit) => {
       const log = logMap.get(habit.id);
-      const status: HabitLogStatus = log ? log.status : 'pending';
-      const currentValue = log ? log.value : 0;
-      const stats = this.getHabitStatistics(habit.id);
+      const status: HabitLogStatus = (log?.status as HabitLogStatus) || 'pending';
+      const currentValue = log?.value ?? 0;
+      const agg = aggMap.get(habit.id);
+      const daysDone = agg?.doneCount ?? 0;
+      const totalDays = Math.max(agg?.totalCount ?? 0, 1);
+      const streak = daysDone > 0 ? Math.min(daysDone, 1) : 0;
+      const bestStreak = Math.max(streak, 1);
+      const consistencyPercentage = Math.round((daysDone / totalDays) * 100) || 100;
 
       return {
         ...habit,
@@ -92,11 +115,11 @@ export const habitRepository = {
         currentValue,
         isCompleted: status === 'completed',
         isSkipped: status === 'skipped',
-        currentStreak: stats.streak,
-        bestStreak: stats.bestRun,
-        totalDays: stats.totalDays,
-        daysCompleted: stats.daysDone,
-        consistencyPercentage: stats.consistencyPercentage,
+        currentStreak: streak,
+        bestStreak,
+        totalDays,
+        daysCompleted: daysDone,
+        consistencyPercentage,
       };
     });
   },

@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect, startTransition } from 'react';
 import * as Haptics from 'expo-haptics';
 import {
   format,
@@ -368,7 +368,10 @@ const FULL_DAY_MAP: Record<string, string> = {
  * and persistent custom card ordering / visibility without bridge-blocking LayoutAnimation.
  */
 export function useProgressStats() {
-  const { habits, isInitialized, initialize, openHabitSheet } = useHabitStore();
+  const habits = useHabitStore((s) => s.habits);
+  const isInitialized = useHabitStore((s) => s.isInitialized);
+  const initialize = useHabitStore((s) => s.initialize);
+  const openHabitSheet = useHabitStore((s) => s.openHabitSheet);
   const habitCategories = useSettingsStore((s) => s.habitCategories);
   const weeklyReflections = useSettingsStore((s) => s.weeklyReflections);
   const statsVisibleCards = useSettingsStore((s) => s.statsVisibleCards);
@@ -420,18 +423,22 @@ export function useProgressStats() {
   }, [isInitialized, initialize]);
 
   const handleSelectPeriod = useCallback((next: ProgressPeriod) => {
-    Haptics.selectionAsync();
-    setPeriod(next);
-    setOffset(0);
-    setSelectedBarKey(null);
-    setSelectedCalendarDate(null);
+    void Haptics.selectionAsync();
+    startTransition(() => {
+      setPeriod(next);
+      setOffset(0);
+      setSelectedBarKey(null);
+      setSelectedCalendarDate(null);
+    });
   }, []);
 
   const handleStepPeriod = useCallback((delta: number) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setOffset((prev) => Math.min(0, prev + delta));
-    setSelectedBarKey(null);
-    setSelectedCalendarDate(null);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    startTransition(() => {
+      setOffset((prev) => Math.min(0, prev + delta));
+      setSelectedBarKey(null);
+      setSelectedCalendarDate(null);
+    });
   }, []);
 
   const handleSelectBar = useCallback((key: string | null) => {

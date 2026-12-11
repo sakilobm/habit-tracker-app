@@ -69,7 +69,9 @@ export function useProfileSettings() {
   const [activeSheet, setActiveSheet] = useState<ProfileSheetType>(null);
 
   useEffect(() => {
-    void hydrateSettings();
+    if (!useSettingsStore.getState().isHydrated) {
+      void hydrateSettings();
+    }
   }, [hydrateSettings]);
 
   const settings = useMemo<ProfileSettingsState>(

@@ -12,7 +12,7 @@ import * as Haptics from 'expo-haptics';
  */
 export default function DiscoverScreen() {
   const insets = useSafeAreaInsets();
-  const { addHabit } = useHabitStore();
+  const addHabit = useHabitStore((s) => s.addHabit);
 
   const curatedRoutines = [
     {
