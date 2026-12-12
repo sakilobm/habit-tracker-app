@@ -1,9 +1,21 @@
 import { create } from 'zustand';
 import { format } from 'date-fns';
-import { Habit, HabitLayoutMode, HabitWithStatus } from '../../../types/habit';
+import { FrequencyType, Habit, HabitLayoutMode, HabitWithStatus, TimeOfDay } from '../../../types/habit';
 import { habitRepository } from '../../../services/db/habitRepository';
 import { initializeDatabase } from '../../../services/db/database';
 import { seedInitialHabitsIfNeeded } from '../../../services/db/seedData';
+
+export interface CreateHabitPayload {
+  title: string;
+  description: string;
+  icon: string;
+  category: string;
+  timeOfDay: TimeOfDay;
+  frequencyType: FrequencyType;
+  frequencyDays: number[];
+  targetCount: number;
+  unit: string;
+}
 
 interface HabitStoreState {
   selectedDate: string;
@@ -29,6 +41,7 @@ interface HabitStoreState {
   closeHabitSheet: () => void;
   setActiveHabitForStats: (habitId: string) => void;
   addHabit: (title: string, description: string, category: string, timeOfDay: 'morning' | 'afternoon' | 'evening' | 'anytime') => void;
+  createHabit: (payload: CreateHabitPayload) => void;
   addHabitNote: (habitId: string, note: string) => void;
 }
 
@@ -134,6 +147,26 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
       frequencyDays: [1, 2, 3, 4, 5, 6, 7],
       targetCount: 1,
       unit: 'day',
+      createdAt: new Date().toISOString(),
+    };
+    habitRepository.insertHabit(newHabit);
+    get().loadHabits();
+    get().loadArchivedHabits();
+  },
+
+  createHabit: (payload) => {
+    const newHabit: Habit = {
+      id: `habit_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: payload.title.trim(),
+      description: payload.description.trim(),
+      icon: payload.icon || 'sparkles-outline',
+      category: payload.category || 'health',
+      timeOfDay: payload.timeOfDay || 'anytime',
+      frequencyType: payload.frequencyType || 'every_day',
+      frequencyDays:
+        payload.frequencyDays.length > 0 ? payload.frequencyDays : [1, 2, 3, 4, 5, 6, 7],
+      targetCount: Math.max(1, Math.round(payload.targetCount || 1)),
+      unit: payload.unit || 'times',
       createdAt: new Date().toISOString(),
     };
     habitRepository.insertHabit(newHabit);
