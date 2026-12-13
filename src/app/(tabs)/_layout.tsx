@@ -1,18 +1,18 @@
-import React, { useState, useCallback } from 'react';
-import { Tabs } from 'expo-router';
+import React, { useCallback } from 'react';
+import { Tabs, useRouter } from 'expo-router';
 import { View, StyleSheet } from 'react-native';
 import { CustomTabBar } from '../../components/common/CustomTabBar';
-import { AddHabitModal } from '../../components/home/AddHabitModal';
 
 /**
  * Tab Navigation Shell
- * Integrates custom notched tab bar with optimistic highlight + memoized callbacks.
+ * Routes the center + hexagon directly to `/habits/create` for native-speed wizard entry.
  */
 export default function TabLayout() {
-  const [isAddModalVisible, setIsAddModalVisible] = useState(false);
+  const router = useRouter();
 
-  const handleOpenAddHabit = useCallback(() => setIsAddModalVisible(true), []);
-  const handleCloseAddHabit = useCallback(() => setIsAddModalVisible(false), []);
+  const handleOpenAddHabit = useCallback(() => {
+    router.push('/habits/create');
+  }, [router]);
 
   const renderTabBar = useCallback(
     (props: any) => <CustomTabBar {...props} onOpenAddHabit={handleOpenAddHabit} />,
@@ -33,12 +33,6 @@ export default function TabLayout() {
         <Tabs.Screen name="stats" options={{ title: 'Stats' }} />
         <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
       </Tabs>
-
-      {/* Floating Center + Action Modal (unmounted cleanly when hidden) */}
-      <AddHabitModal
-        visible={isAddModalVisible}
-        onClose={handleCloseAddHabit}
-      />
     </View>
   );
 }
