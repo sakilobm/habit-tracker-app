@@ -5,7 +5,8 @@ import { CustomTabBar } from '../../components/common/CustomTabBar';
 
 /**
  * Tab Navigation Shell
- * Routes the center + hexagon directly to `/habits/create` for native-speed wizard entry.
+ * Routes the center + hexagon directly to `/habits/create` while habit taps
+ * navigate directly to `/habits/[id]` with zero popup modal clutter.
  */
 export default function TabLayout() {
   const router = useRouter();

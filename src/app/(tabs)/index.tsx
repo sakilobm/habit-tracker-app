@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HomeHeaderWithCalendar } from '../../components/home/HomeHeaderWithCalendar';
 import { HomeStatsShowcase } from '../../components/home/HomeStatsShowcase';
 import { HomeHabitCarousel } from '../../components/home/HomeHabitCarousel';
-import { HabitActionSheet } from '../../components/home/HabitActionSheet';
 import { useHomeHabits } from '../../features/habits/hooks/useHomeHabits';
 
 /**
@@ -21,7 +20,6 @@ export default function HomeScreen() {
     habits,
     layoutMode,
     selectedDate,
-    activeHabitForSheet,
     scrollY,
     viewportAnimStyle,
     panel0Style,
@@ -38,12 +36,10 @@ export default function HomeScreen() {
     handleToggleHabit,
     handleSelectLayout,
     handleOpenSheet,
-    handleCloseSheet,
     setSelectedDate,
   } = useHomeHabits();
 
   const handlePressProfile = useCallback(() => router.push('/profile'), [router]);
-  const handleNavigateStats = useCallback(() => router.push('/stats'), [router]);
   const handleOpenCalendar = useCallback(() => {}, []);
 
   const topSpacerHeight = Math.max(insets.top, 24) + 188;
@@ -94,13 +90,6 @@ export default function HomeScreen() {
         scrollY={scrollY}
         onPressProfile={handlePressProfile}
         onOpenCalendar={handleOpenCalendar}
-      />
-
-      <HabitActionSheet
-        habit={activeHabitForSheet}
-        visible={Boolean(activeHabitForSheet)}
-        onClose={handleCloseSheet}
-        onNavigateToStats={handleNavigateStats}
       />
     </View>
   );

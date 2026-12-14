@@ -29,6 +29,7 @@ import {
   HabitReminderConfig,
   hexToHsv,
   hsvToHex,
+  isSameReminderTime,
   REMINDER_ALERT_OPTIONS,
   REMINDER_DURATION_OPTIONS,
   REMINDER_TRIGGER_OPTIONS,
@@ -110,26 +111,53 @@ const TimeWheelColumnGroup: React.FC<TimeDrumProps> = React.memo(
 interface PickTimeModalProps {
   visible: boolean;
   initialReminder: HabitReminderConfig | null;
+  existingReminders: HabitReminderConfig[];
   accentPrimary: string;
   accentTint: string;
   onSave: (draft: Omit<HabitReminderConfig, 'id'>) => void;
   onClose: () => void;
 }
 
+const SUGGESTED_SLOTS: { h: number; m: number; ap: 'AM' | 'PM' }[] = [
+  { h: 8, m: 0, ap: 'AM' },
+  { h: 9, m: 0, ap: 'AM' },
+  { h: 12, m: 0, ap: 'PM' },
+  { h: 2, m: 0, ap: 'PM' },
+  { h: 6, m: 0, ap: 'PM' },
+  { h: 8, m: 0, ap: 'PM' },
+  { h: 9, m: 0, ap: 'PM' },
+];
+
 const PickTimeModalContent: React.FC<Omit<PickTimeModalProps, 'visible'>> = ({
   initialReminder,
+  existingReminders,
   accentPrimary,
   accentTint,
   onSave,
   onClose,
 }) => {
-  const [startH, setStartH] = useState(initialReminder?.startHour12 ?? 8);
-  const [startM, setStartM] = useState(initialReminder?.startMinute ?? 0);
-  const [startAp, setStartAp] = useState<'AM' | 'PM'>(initialReminder?.startAmPm ?? 'AM');
+  const defaultSlot = useMemo(() => {
+    if (initialReminder) return null;
+    return (
+      SUGGESTED_SLOTS.find(
+        (slot) =>
+          !existingReminders.some(
+            (r) =>
+              r.startHour12 === slot.h &&
+              r.startMinute === slot.m &&
+              r.startAmPm === slot.ap
+          )
+      ) ?? SUGGESTED_SLOTS[0]
+    );
+  }, [initialReminder, existingReminders]);
 
-  const [endH, setEndH] = useState(initialReminder?.endHour12 ?? 8);
-  const [endM, setEndM] = useState(initialReminder?.endMinute ?? 0);
-  const [endAp, setEndAp] = useState<'AM' | 'PM'>(initialReminder?.endAmPm ?? 'AM');
+  const [startH, setStartH] = useState(initialReminder?.startHour12 ?? defaultSlot?.h ?? 8);
+  const [startM, setStartM] = useState(initialReminder?.startMinute ?? defaultSlot?.m ?? 0);
+  const [startAp, setStartAp] = useState<'AM' | 'PM'>(initialReminder?.startAmPm ?? defaultSlot?.ap ?? 'AM');
+
+  const [endH, setEndH] = useState(initialReminder?.endHour12 ?? defaultSlot?.h ?? 8);
+  const [endM, setEndM] = useState(initialReminder?.endMinute ?? defaultSlot?.m ?? 0);
+  const [endAp, setEndAp] = useState<'AM' | 'PM'>(initialReminder?.endAmPm ?? defaultSlot?.ap ?? 'AM');
 
   const [trigger, setTrigger] = useState<ReminderTriggerType>(initialReminder?.trigger ?? 'fixed');
   const [alert, setAlert] = useState<ReminderAlertType>(initialReminder?.alert ?? 'notification');
@@ -166,6 +194,23 @@ const PickTimeModalContent: React.FC<Omit<PickTimeModalProps, 'visible'>> = ({
     REMINDER_ALERT_OPTIONS.find((a) => a.id === alert)?.title || 'Notification';
   const durLabel =
     REMINDER_DURATION_OPTIONS.find((d) => d.minutes === durationMins)?.label || `${durationMins} min`;
+
+  const isDuplicate = useMemo(
+    () =>
+      existingReminders.some(
+        (r) =>
+          r.id !== initialReminder?.id &&
+          isSameReminderTime(r, {
+            startHour12: startH,
+            startMinute: startM,
+            startAmPm: startAp,
+            endHour12: endH,
+            endMinute: endM,
+            endAmPm: endAp,
+          })
+      ),
+    [existingReminders, initialReminder?.id, startH, startM, startAp, endH, endM, endAp]
+  );
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -350,7 +395,15 @@ const PickTimeModalContent: React.FC<Omit<PickTimeModalProps, 'visible'>> = ({
             </View>
           </ScrollView>
 
+          {isDuplicate && (
+            <View style={styles.dupBanner}>
+              <Ionicons name="alert-circle-outline" size={16} color="#DC2626" />
+              <Text style={styles.dupBannerTxt}>A reminder for this exact time already exists</Text>
+            </View>
+          )}
+
           <Pressable
+            disabled={isDuplicate}
             onPress={() =>
               onSave({
                 startHour12: startH,
@@ -365,7 +418,10 @@ const PickTimeModalContent: React.FC<Omit<PickTimeModalProps, 'visible'>> = ({
                 contextLabel: trigger === 'fixed' ? 'Scheduled' : trigger === 'smart' ? 'Smart cue' : 'Conditional',
               })
             }
-            style={[styles.primaryModalBtn, { backgroundColor: accentPrimary }]}
+            style={[
+              styles.primaryModalBtn,
+              { backgroundColor: isDuplicate ? '#CBD5E1' : accentPrimary },
+            ]}
           >
             <Text style={styles.primaryModalBtnTxt}>Set reminder</Text>
           </Pressable>
@@ -982,6 +1038,7 @@ export const CreateHabitWizardSheets: React.FC<{
     <PickTimeModal
       visible={w.pickTimeModalVisible}
       initialReminder={w.editingReminder}
+      existingReminders={w.reminders}
       accentPrimary={accentPrimary}
       accentTint={accentTint}
       onSave={w.handleSaveReminder}
@@ -1134,6 +1191,17 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   durTxt: { fontSize: 13.5, fontWeight: '600', color: '#0F172A' },
+  dupBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FEF2F2',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginTop: 4,
+  },
+  dupBannerTxt: { fontSize: 13, fontWeight: '600', color: '#DC2626' },
   primaryModalBtn: {
     height: 52,
     borderRadius: 18,

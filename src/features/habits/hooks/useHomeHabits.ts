@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useCallback, useRef } from 'react';
+import { useRouter } from 'expo-router';
 import {
   useSharedValue,
   useAnimatedScrollHandler,
@@ -43,6 +44,7 @@ function roundedRectSubpath(x: number, y: number, w: number, h: number, r: numbe
  * cross-fades, viewport height morphing, and 15-week heatmap caching completely on the UI thread.
  */
 export function useHomeHabits() {
+  const router = useRouter();
   const {
     isInitialized,
     initialize,
@@ -53,7 +55,6 @@ export function useHomeHabits() {
     setLayoutMode,
     setSelectedDate,
     toggleHabitStatus,
-    openHabitSheet,
     closeHabitSheet,
   } = useHabitStore();
 
@@ -185,10 +186,10 @@ export function useHomeHabits() {
 
   const handleOpenSheet = useCallback(
     (habit: HabitWithStatus) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      openHabitSheet(habit);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      router.push(`/habits/${habit.id}` as any);
     },
-    [openHabitSheet]
+    [router]
   );
 
   // Dynamic calculations for Hemicycle Arc and Streak Cards

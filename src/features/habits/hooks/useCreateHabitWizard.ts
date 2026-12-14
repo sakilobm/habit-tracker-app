@@ -13,6 +13,7 @@ import {
   HabitMeasureType,
   HabitPresetItem,
   HabitReminderConfig,
+  isSameReminderTime,
   matchBestHabitPreset,
   REVIEW_COLOR_SWATCHES,
   WIZARD_STEPS,
@@ -49,9 +50,15 @@ export interface CreatedHabitSuccessSummary {
  * Manages Basics, Measure, Schedule (Frequency · Custom Reminders · Start/End Dates),
  * Review (Icon · Color · Challenge), and Final Celebration cleanly at 60/120 FPS.
  */
-export function useCreateHabitWizard() {
+export function useCreateHabitWizard(editHabitId?: string) {
   const router = useRouter();
+  const habits = useHabitStore((s) => s.habits);
   const createHabit = useHabitStore((s) => s.createHabit);
+  const updateHabit = useHabitStore((s) => s.updateHabit);
+  const editingTarget = useMemo(
+    () => (editHabitId ? habits.find((h) => h.id === editHabitId) || null : null),
+    [editHabitId, habits]
+  );
   const customCategories = useSettingsStore((s) => s.habitCategories);
   const habitChallenges = useSettingsStore((s) => s.habitChallenges);
   const updateSetting = useSettingsStore((s) => s.updateSetting);
@@ -73,22 +80,36 @@ export function useCreateHabitWizard() {
   const [moreIconsVisible, setMoreIconsVisible] = useState(false);
 
   // Step 1: Basics
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [categoryId, setCategoryId] = useState('health');
+  const [title, setTitle] = useState(() => editingTarget?.title ?? '');
+  const [description, setDescription] = useState(() => editingTarget?.description ?? '');
+  const [categoryId, setCategoryId] = useState(() => editingTarget?.category ?? 'health');
 
   // Step 2: Measure
-  const [measureType, setMeasureType] = useState<HabitMeasureType>('number');
-  const [targetValue, setTargetValue] = useState<number>(8);
-  const [unit, setUnit] = useState<string>('glasses');
+  const [measureType, setMeasureType] = useState<HabitMeasureType>(() =>
+    editingTarget?.unit === 'min'
+      ? 'duration'
+      : editingTarget?.unit === 'day'
+        ? 'yes_no'
+        : 'number'
+  );
+  const [targetValue, setTargetValue] = useState<number>(() => editingTarget?.targetCount ?? 8);
+  const [unit, setUnit] = useState<string>(() => editingTarget?.unit ?? 'glasses');
   const [comparator, setComparator] = useState<GoalComparator>('at_least');
   const [checklistSteps, setChecklistSteps] = useState<string[]>(['Step 1', 'Step 2', 'Step 3']);
-  const [selectedIcon, setSelectedIcon] = useState<string>('water-outline');
+  const [selectedIcon, setSelectedIcon] = useState<string>(
+    () => editingTarget?.icon ?? 'water-outline'
+  );
 
   // Step 3: Schedule
-  const [frequencyType, setFrequencyType] = useState<FrequencyType>('every_day');
-  const [frequencyDays, setFrequencyDays] = useState<number[]>([1, 2, 3, 4, 5, 6, 7]);
-  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('morning');
+  const [frequencyType, setFrequencyType] = useState<FrequencyType>(
+    () => editingTarget?.frequencyType ?? 'every_day'
+  );
+  const [frequencyDays, setFrequencyDays] = useState<number[]>(
+    () => editingTarget?.frequencyDays ?? [1, 2, 3, 4, 5, 6, 7]
+  );
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(
+    () => editingTarget?.timeOfDay ?? 'morning'
+  );
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [reminders, setReminders] = useState<HabitReminderConfig[]>([DEFAULT_REMINDER]);
   const [startDate, setStartDate] = useState<Date>(() => startOfDay(new Date()));
@@ -185,7 +206,7 @@ export function useCreateHabitWizard() {
         ? Math.max(1, checklistSteps.filter((s) => s.trim().length > 0).length)
         : targetValue;
 
-    createHabit({
+    const payload = {
       title: cleanTitle,
       description,
       icon: selectedIcon,
@@ -195,7 +216,15 @@ export function useCreateHabitWizard() {
       frequencyDays,
       targetCount: resolvedTarget,
       unit: resolvedUnit,
-    });
+    };
+
+    if (editingTarget) {
+      updateHabit(editingTarget.id, payload);
+      router.back();
+      return;
+    }
+
+    const createdHabitId = createHabit(payload);
 
     if (challengeWho) {
       const code = Math.random().toString(36).substring(2, 8).toUpperCase();
@@ -204,7 +233,7 @@ export function useCreateHabitWizard() {
         title: `${cleanTitle} Challenge`,
         reason: description.trim() || 'Build daily consistency',
         who: challengeWho,
-        habitIds: [],
+        habitIds: [createdHabitId],
         lengthDays: 21,
         completedDays: 0,
         completedDates: [],
@@ -257,8 +286,11 @@ export function useCreateHabitWizard() {
     reminders,
     startDate,
     habitColor,
+    editingTarget,
     createHabit,
+    updateHabit,
     updateSetting,
+    router,
   ]);
 
   const handleContinue = useCallback(() => {
@@ -372,19 +404,29 @@ export function useCreateHabitWizard() {
 
   const handleSaveReminder = useCallback(
     (draft: Omit<HabitReminderConfig, 'id'>) => {
+      const hasDup = reminders.some(
+        (r) => r.id !== editingReminderId && isSameReminderTime(r, draft)
+      );
+      if (hasDup) {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        return;
+      }
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       if (editingReminderId) {
         setReminders((prev) =>
           prev.map((r) => (r.id === editingReminderId ? { ...draft, id: r.id } : r))
         );
       } else {
-        setReminders((prev) => [...prev, { ...draft, id: `rem_${Date.now()}` }]);
+        setReminders((prev) => {
+          if (prev.some((r) => isSameReminderTime(r, draft))) return prev;
+          return [...prev, { ...draft, id: `rem_${Date.now()}` }];
+        });
       }
       setRemindersEnabled(true);
       setPickTimeModalVisible(false);
       setEditingReminderId(null);
     },
-    [editingReminderId]
+    [editingReminderId, reminders]
   );
 
   const handleDeleteReminder = useCallback((id: string) => {
@@ -449,6 +491,7 @@ export function useCreateHabitWizard() {
   }, []);
 
   return {
+    isEditing: Boolean(editingTarget),
     step,
     stepMeta,
     measureMode,

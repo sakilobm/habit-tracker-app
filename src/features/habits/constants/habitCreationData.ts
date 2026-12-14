@@ -679,6 +679,20 @@ export function formatReminderClock(h12: number, min: number, ampm: 'AM' | 'PM')
   return `${h12}:${min.toString().padStart(2, '0')} ${ampm}`;
 }
 
+export function isSameReminderTime(
+  a: Pick<HabitReminderConfig, 'startHour12' | 'startMinute' | 'startAmPm' | 'endHour12' | 'endMinute' | 'endAmPm'>,
+  b: Pick<HabitReminderConfig, 'startHour12' | 'startMinute' | 'startAmPm' | 'endHour12' | 'endMinute' | 'endAmPm'>
+): boolean {
+  return (
+    a.startHour12 === b.startHour12 &&
+    a.startMinute === b.startMinute &&
+    a.startAmPm === b.startAmPm &&
+    a.endHour12 === b.endHour12 &&
+    a.endMinute === b.endMinute &&
+    a.endAmPm === b.endAmPm
+  );
+}
+
 export function addMinutesToClock(
   h12: number,
   min: number,

@@ -33,6 +33,7 @@ interface HabitStoreState {
   loadHabits: () => void;
   loadArchivedHabits: () => void;
   toggleHabitStatus: (habitId: string) => void;
+  toggleHabitDate: (habitId: string, dateStr: string) => void;
   skipHabit: (habitId: string) => void;
   archiveHabit: (habitId: string) => void;
   restoreHabit: (habitId: string) => void;
@@ -41,7 +42,8 @@ interface HabitStoreState {
   closeHabitSheet: () => void;
   setActiveHabitForStats: (habitId: string) => void;
   addHabit: (title: string, description: string, category: string, timeOfDay: 'morning' | 'afternoon' | 'evening' | 'anytime') => void;
-  createHabit: (payload: CreateHabitPayload) => void;
+  createHabit: (payload: CreateHabitPayload) => string;
+  updateHabit: (habitId: string, payload: CreateHabitPayload) => void;
   addHabitNote: (habitId: string, note: string) => void;
 }
 
@@ -152,6 +154,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     habitRepository.insertHabit(newHabit);
     get().loadHabits();
     get().loadArchivedHabits();
+    return newHabit.id;
   },
 
   createHabit: (payload) => {
@@ -172,6 +175,37 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     habitRepository.insertHabit(newHabit);
     get().loadHabits();
     get().loadArchivedHabits();
+    return newHabit.id;
+  },
+
+  toggleHabitDate: (habitId, dateStr) => {
+    const habit = get().habits.find((h) => h.id === habitId);
+    const logs = habitRepository.getLogsBetween(dateStr, dateStr);
+    const existing = logs.find((l) => l.habitId === habitId);
+    const nextStatus = existing?.status === 'completed' ? 'pending' : 'completed';
+    const nextValue = nextStatus === 'completed' ? (habit?.targetCount || 1) : 0;
+    habitRepository.setHabitStatus(habitId, dateStr, nextStatus, nextValue);
+    get().loadHabits();
+  },
+
+  updateHabit: (habitId, payload) => {
+    const existing = get().habits.find((h) => h.id === habitId);
+    const updatedHabit: Habit = {
+      id: habitId,
+      title: payload.title.trim(),
+      description: payload.description.trim(),
+      icon: payload.icon || existing?.icon || 'sparkles-outline',
+      category: payload.category || existing?.category || 'health',
+      timeOfDay: payload.timeOfDay || existing?.timeOfDay || 'anytime',
+      frequencyType: payload.frequencyType || existing?.frequencyType || 'every_day',
+      frequencyDays:
+        payload.frequencyDays.length > 0 ? payload.frequencyDays : [1, 2, 3, 4, 5, 6, 7],
+      targetCount: Math.max(1, Math.round(payload.targetCount || 1)),
+      unit: payload.unit || existing?.unit || 'times',
+      createdAt: existing?.createdAt || new Date().toISOString(),
+    };
+    habitRepository.updateHabit(updatedHabit);
+    get().loadHabits();
   },
 
   addHabitNote: (habitId, note) => {

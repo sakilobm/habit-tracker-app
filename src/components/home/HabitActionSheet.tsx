@@ -25,7 +25,7 @@ export const HabitActionSheet: React.FC<HabitActionSheetProps> = ({
   const { weekdays, progressRatio, handleSkip, handleDelete, handleToggle, handleViewStats } =
     useHabitActionSheet(habit);
 
-  if (!habit) return null;
+  if (!habit || !visible) return null;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>

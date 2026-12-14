@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet, ScrollView, Pressable, KeyboardAvoidingView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLocalSearchParams } from 'expo-router';
 import { Text } from '../../components/common/ThemedText';
 import { ACCENT_PALETTES, useSettingsStore } from '../../features/settings/stores/settingsStore';
 import { useCreateHabitWizard } from '../../features/habits/hooks/useCreateHabitWizard';
@@ -20,8 +21,9 @@ import { CreateHabitWizardSheets } from '../../components/habits/CreateHabitPick
  */
 export default function CreateHabitScreen() {
   const insets = useSafeAreaInsets();
+  const { editId } = useLocalSearchParams<{ editId?: string }>();
   const accent = ACCENT_PALETTES[useSettingsStore((s) => s.accentColor)];
-  const w = useCreateHabitWizard();
+  const w = useCreateHabitWizard(typeof editId === 'string' ? editId : undefined);
   const selectedCategory = useMemo(() => w.categories.find((c) => c.id === w.categoryId), [w.categories, w.categoryId]);
 
   if (w.createdSummary) {
@@ -36,7 +38,7 @@ export default function CreateHabitScreen() {
     );
   }
 
-  const ctaLabel = w.step === 'review' ? 'Create Habit' : 'Continue';
+  const ctaLabel = w.step === 'review' ? (w.isEditing ? 'Save Changes' : 'Create Habit') : 'Continue';
   const ctaDisabled = w.step === 'basics' && !w.canContinue;
 
   return (

@@ -40,6 +40,7 @@ export default function RootLayout() {
         >
         <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: 'fade' }} />
         <Stack.Screen name="habits/create" options={{ headerShown: false, animation: 'slide_from_bottom', animationDuration: 190 }} />
+        <Stack.Screen name="habits/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="settings/edit-profile" options={{ headerShown: false }} />
         <Stack.Screen name="settings/preferences" options={{ headerShown: false }} />
         <Stack.Screen name="settings/colors" options={{ headerShown: false }} />

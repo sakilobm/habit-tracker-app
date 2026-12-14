@@ -185,6 +185,48 @@ export const habitRepository = {
   },
 
   /**
+   * Update an existing habit configuration
+   */
+  updateHabit(habit: Habit): void {
+    const db = getDatabase();
+    db.runSync(
+      `UPDATE habits SET title = ?, description = ?, icon = ?, category = ?, time_of_day = ?, frequency_type = ?, frequency_days = ?, target_count = ?, unit = ? WHERE id = ?`,
+      [
+        habit.title,
+        habit.description,
+        habit.icon,
+        habit.category,
+        habit.timeOfDay,
+        habit.frequencyType,
+        habit.frequencyDays.join(','),
+        habit.targetCount,
+        habit.unit,
+        habit.id,
+      ]
+    );
+  },
+
+  /**
+   * Fetch all logs for one habit ordered newest first
+   */
+  getHabitLogs(habitId: string): HabitLog[] {
+    const db = getDatabase();
+    const rows = db.getAllSync<any>(
+      `SELECT * FROM habit_logs WHERE habit_id = ? ORDER BY date DESC`,
+      [habitId]
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      habitId: row.habit_id,
+      date: row.date,
+      status: row.status as HabitLogStatus,
+      value: row.value ?? 0,
+      notes: row.notes ?? undefined,
+      createdAt: row.created_at,
+    }));
+  },
+
+  /**
    * Fetch all habit logs within an inclusive date range (YYYY-MM-DD)
    */
   getLogsBetween(startDate: string, endDate: string): HabitLog[] {

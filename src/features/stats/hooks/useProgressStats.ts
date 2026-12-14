@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, startTransition } from 'react';
+import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import {
   format,
@@ -368,10 +369,10 @@ const FULL_DAY_MAP: Record<string, string> = {
  * and persistent custom card ordering / visibility without bridge-blocking LayoutAnimation.
  */
 export function useProgressStats() {
+  const router = useRouter();
   const habits = useHabitStore((s) => s.habits);
   const isInitialized = useHabitStore((s) => s.isInitialized);
   const initialize = useHabitStore((s) => s.initialize);
-  const openHabitSheet = useHabitStore((s) => s.openHabitSheet);
   const habitCategories = useSettingsStore((s) => s.habitCategories);
   const weeklyReflections = useSettingsStore((s) => s.weeklyReflections);
   const statsVisibleCards = useSettingsStore((s) => s.statsVisibleCards);
@@ -510,10 +511,10 @@ export function useProgressStats() {
 
   const handlePressHabit = useCallback(
     (habit: HabitWithStatus) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      openHabitSheet(habit);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      router.push(`/habits/${habit.id}` as any);
     },
-    [openHabitSheet]
+    [router]
   );
 
   const handlePressHighlight = useCallback(

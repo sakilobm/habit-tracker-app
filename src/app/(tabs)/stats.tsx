@@ -9,7 +9,6 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useProgressStats } from '../../features/stats/hooks/useProgressStats';
-import { useHabitStore } from '../../features/habits/stores/habitStore';
 import { ProgressHeader } from '../../components/stats/ProgressHeader';
 import { ProgressCardRenderContext } from '../../components/stats/ProgressCardRenderer';
 import {
@@ -17,7 +16,6 @@ import {
   StatsCustomizeEditStack,
   StatsEditBanner,
 } from '../../components/stats/StatsCustomizeEditStack';
-import { HabitActionSheet } from '../../components/home/HabitActionSheet';
 
 /**
  * Declarative Progress / Stats View Shell (< 150 lines)
@@ -38,9 +36,6 @@ export default function StatsScreen() {
     handleToggleHabitsSort, handleToggleCompletionInfo, handleToggleCard, handleReorderCards,
     handlePressHabit, handlePressHighlight,
   } = useProgressStats();
-
-  const activeHabitForSheet = useHabitStore((s) => s.activeHabitForSheet);
-  const closeHabitSheet = useHabitStore((s) => s.closeHabitSheet);
 
   useEffect(() => () => {
     if (enterTimerRef.current) clearTimeout(enterTimerRef.current);
@@ -128,10 +123,6 @@ export default function StatsScreen() {
           {!isCustomizeOpen && <StatsCustomizeButton onPress={handleEnterCustomize} />}
         </Animated.View>
       </ScrollView>
-      <HabitActionSheet
-        habit={activeHabitForSheet} visible={Boolean(activeHabitForSheet)}
-        onClose={closeHabitSheet} onNavigateToStats={closeHabitSheet}
-      />
     </View>
   );
 }
