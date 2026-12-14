@@ -32,7 +32,8 @@ export default function ChallengeDetailScreen() {
     addHabitModalOpen,
     setAddHabitModalOpen,
     handleToggleHabit,
-    handleToggleLinkedHabitId,
+    handleAddHabitIds,
+    handleOpenHabitDetail,
     handleInvitePeople,
     handleEndChallenge,
     handleDeleteChallenge,
@@ -89,6 +90,7 @@ export default function ChallengeDetailScreen() {
           linkedHabits={linkedHabits}
           accentColor={accentColor}
           onToggleHabit={handleToggleHabit}
+          onOpenHabit={handleOpenHabitDetail}
           onAddHabitPress={() => setAddHabitModalOpen(true)}
           onShareInvite={handleInvitePeople}
         />
@@ -107,7 +109,7 @@ export default function ChallengeDetailScreen() {
         allHabits={habits}
         selectedIds={challenge.habitIds}
         accentColor={accentColor}
-        onToggleId={handleToggleLinkedHabitId}
+        onAddSelected={handleAddHabitIds}
         onClose={() => setAddHabitModalOpen(false)}
       />
     </View>

@@ -28,6 +28,20 @@ import { useHabitStore } from '../stores/habitStore';
 import { useSettingsStore } from '../../settings/stores/settingsStore';
 import { habitRepository } from '../../../services/db/habitRepository';
 import { Habit, HabitLog } from '../../../types/habit';
+import {
+  HabitReminderConfig,
+  isSameReminderTime,
+} from '../constants/habitCreationData';
+
+function safeParseHabitReminders(jsonStr?: string): HabitReminderConfig[] {
+  if (!jsonStr) return [];
+  try {
+    const parsed = JSON.parse(jsonStr);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 export type DetailCalendarPeriod = 'W' | 'M' | 'Y';
 
@@ -84,7 +98,8 @@ export function useHabitDetail(habitId: string) {
   const toggleHabitDate = useHabitStore((s) => s.toggleHabitDate);
   const archiveHabit = useHabitStore((s) => s.archiveHabit);
   const deleteHabit = useHabitStore((s) => s.deleteHabit);
-  const addHabitNote = useHabitStore((s) => s.addHabitNote);
+  const updateHabit = useHabitStore((s) => s.updateHabit);
+  const loadHabits = useHabitStore((s) => s.loadHabits);
   const habitChallenges = useSettingsStore((s) => s.habitChallenges);
 
   const [calPeriod, setCalPeriod] = useState<DetailCalendarPeriod>('M');
@@ -93,6 +108,8 @@ export function useHabitDetail(habitId: string) {
   const [optionsVisible, setOptionsVisible] = useState(false);
   const [noteModalVisible, setNoteModalVisible] = useState(false);
   const [activityModalVisible, setActivityModalVisible] = useState(false);
+  const [remindersModalVisible, setRemindersModalVisible] = useState(false);
+  const [addReminderModalVisible, setAddReminderModalVisible] = useState(false);
 
   const habit = useMemo<Habit | null>(() => {
     const active = habits.find((h) => h.id === habitId);
@@ -363,6 +380,7 @@ export function useHabitDetail(habitId: string) {
       }
       return {
         dateStr: dStr,
+        dateLabel: format(d, 'EEE, MMM d'),
         dayNumLabel: `${d.getDate()}`,
         value: val,
       };
@@ -411,6 +429,14 @@ export function useHabitDetail(habitId: string) {
         };
       });
 
+    const remindersList = safeParseHabitReminders(habit?.remindersJson);
+    const remindersLabel =
+      remindersList.length === 0
+        ? 'Off'
+        : remindersList.length === 1
+          ? `${remindersList[0].startHour12}:${remindersList[0].startMinute.toString().padStart(2, '0')} ${remindersList[0].startAmPm}`
+          : `${remindersList.length} set`;
+
     return {
       currentStreak,
       daysDone,
@@ -432,6 +458,9 @@ export function useHabitDetail(habitId: string) {
       statRangeLabel: `${format(rangeStart, 'MMM d')} to ${format(today, 'MMM d')}`,
       statBars,
       statAvgLineRatio,
+      curDailyAvg,
+      goalTarget,
+      goalUnit,
       dailyAvgLabel: formatMetricValue(curDailyAvg, goalUnit),
       avgDeltaPct,
       bestDayValueLabel: bestVal > 0 ? formatMetricValue(bestVal, goalUnit) : '—',
@@ -441,7 +470,14 @@ export function useHabitDetail(habitId: string) {
       statRangeDays,
       daysOnGoalPct: Math.round((rangeDoneDays / statRangeDays) * 100),
       notesList,
-      startedLabel: habit?.createdAt ? format(parseISO(habit.createdAt), 'MMM d') : 'Today',
+      remindersList,
+      remindersLabel,
+      startedDateStr: habit?.startDate || habit?.createdAt || '',
+      startedLabel: habit?.startDate
+        ? format(parseISO(habit.startDate), 'MMM d')
+        : habit?.createdAt
+          ? format(parseISO(habit.createdAt), 'MMM d')
+          : 'Today',
     };
   }, [habit, rawLogs, calPeriod, calOffset, habitChallenges, habitId, statRangeDays]);
 
@@ -511,16 +547,69 @@ export function useHabitDetail(habitId: string) {
   );
 
   const handleSaveNote = useCallback(
-    (noteTitle: string, noteBody: string) => {
+    (noteTitle: string, noteBody: string, dateStr?: string) => {
       const formatted = noteTitle.trim()
         ? `${noteTitle.trim()}\n${noteBody.trim()}`
         : noteBody.trim();
-      if (!formatted) return;
+      if (!formatted || !habit) return;
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      addHabitNote(habitId, formatted);
+      const targetDate = dateStr || format(new Date(), 'yyyy-MM-dd');
+      const existing = rawLogs.find((l) => l.date === targetDate);
+      const status = existing?.status || 'completed';
+      const val = existing?.value ?? habit.targetCount ?? 1;
+      habitRepository.setHabitStatus(habitId, targetDate, status, val, formatted);
+      loadHabits();
       setNoteModalVisible(false);
     },
-    [habitId, addHabitNote]
+    [habitId, habit, rawLogs, loadHabits]
+  );
+
+  const handleSaveQuickReminder = useCallback(
+    (draft: Omit<HabitReminderConfig, 'id'>) => {
+      if (!habit) return;
+      const existing = analytics.remindersList;
+      if (existing.some((r) => isSameReminderTime(r, draft))) {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        return;
+      }
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const next = [...existing, { ...draft, id: `rem_${Date.now()}` }];
+      updateHabit(habit.id, {
+        title: habit.title,
+        description: habit.description,
+        icon: habit.icon,
+        category: habit.category,
+        timeOfDay: habit.timeOfDay,
+        frequencyType: habit.frequencyType,
+        frequencyDays: habit.frequencyDays,
+        targetCount: habit.targetCount,
+        unit: habit.unit,
+        remindersJson: JSON.stringify(next),
+      });
+      setAddReminderModalVisible(false);
+    },
+    [habit, analytics.remindersList, updateHabit]
+  );
+
+  const handleDeleteQuickReminder = useCallback(
+    (remId: string) => {
+      if (!habit) return;
+      void Haptics.selectionAsync();
+      const next = analytics.remindersList.filter((r) => r.id !== remId);
+      updateHabit(habit.id, {
+        title: habit.title,
+        description: habit.description,
+        icon: habit.icon,
+        category: habit.category,
+        timeOfDay: habit.timeOfDay,
+        frequencyType: habit.frequencyType,
+        frequencyDays: habit.frequencyDays,
+        targetCount: habit.targetCount,
+        unit: habit.unit,
+        remindersJson: JSON.stringify(next),
+      });
+    },
+    [habit, analytics.remindersList, updateHabit]
   );
 
   const handleArchiveHabit = useCallback(() => {
@@ -549,6 +638,10 @@ export function useHabitDetail(habitId: string) {
     setNoteModalVisible,
     activityModalVisible,
     setActivityModalVisible,
+    remindersModalVisible,
+    setRemindersModalVisible,
+    addReminderModalVisible,
+    setAddReminderModalVisible,
     handleBack,
     handleEditHabit,
     handleSelectCalPeriod,
@@ -559,6 +652,8 @@ export function useHabitDetail(habitId: string) {
     handleShareHabit,
     handleOpenChallenge,
     handleSaveNote,
+    handleSaveQuickReminder,
+    handleDeleteQuickReminder,
     handleArchiveHabit,
     handleDeleteHabit,
   };

@@ -153,6 +153,32 @@ export function useChallengeDetail(challengeId: string) {
     [challenge, buzz]
   );
 
+  const handleAddHabitIds = useCallback(
+    (newIds: string[]) => {
+      if (!challenge || newIds.length === 0) return;
+      buzz();
+      const { habitChallenges, updateSetting } = useSettingsStore.getState();
+      updateSetting(
+        'habitChallenges',
+        habitChallenges.map((c) => {
+          if (c.id !== challenge.id) return c;
+          const merged = Array.from(new Set([...c.habitIds, ...newIds])).slice(0, 5);
+          return { ...c, habitIds: merged };
+        })
+      );
+      setAddHabitModalOpen(false);
+    },
+    [challenge, buzz]
+  );
+
+  const handleOpenHabitDetail = useCallback(
+    (habitId: string) => {
+      buzz();
+      router.push({ pathname: '/habits/[id]', params: { id: habitId } } as any);
+    },
+    [buzz, router]
+  );
+
   const handleInvitePeople = useCallback(async () => {
     if (!challenge) return;
     setMenuOpen(false);
@@ -203,6 +229,8 @@ export function useChallengeDetail(challengeId: string) {
     setAddHabitModalOpen,
     handleToggleHabit,
     handleToggleLinkedHabitId,
+    handleAddHabitIds,
+    handleOpenHabitDetail,
     handleInvitePeople,
     handleEndChallenge,
     handleDeleteChallenge,

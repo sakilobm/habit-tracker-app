@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, Pressable, Modal, ScrollView } from 'react-native';
 import { Text } from '../common/ThemedText';
 import { Ionicons } from '@expo/vector-icons';
@@ -141,9 +141,12 @@ export const ChallengeHeroBlock: React.FC<{
       {Boolean(challenge.reason) && <Text style={styles.reasonTxt}>{challenge.reason}</Text>}
 
       {linkedHabits.length > 0 && (
-        <Text style={styles.linkedNamesTxt}>
-          {linkedHabits.map((h) => h.title).join(' · ')} · a day counts when every one due is done
-        </Text>
+        <View style={{ marginTop: 2 }}>
+          <Text style={styles.ruleHeading}>Exact</Text>
+          <Text style={styles.linkedNamesTxt}>
+            {linkedHabits.map((h) => h.title).join(' · ')} · a day counts when every one due is done
+          </Text>
+        </View>
       )}
     </View>
   );
@@ -279,6 +282,12 @@ export const ChallengeDaysCalendarCard: React.FC<{
                   {isToday && (
                     <Text style={[styles.todayTag, { color: accent.primary }]}>Today</Text>
                   )}
+                  {isDone && (
+                    <Ionicons name="checkmark" size={11} color="#FFFFFF" style={styles.cellGlyph} />
+                  )}
+                  {isMissed && (
+                    <Ionicons name="close" size={11} color="#DC2626" style={styles.cellGlyph} />
+                  )}
                 </View>
               );
             })}
@@ -309,9 +318,10 @@ export const ChallengeLinkedHabitsSection: React.FC<{
   linkedHabits: HabitWithStatus[];
   accentColor: AccentColorKey;
   onToggleHabit: (id: string) => void;
+  onOpenHabit: (id: string) => void;
   onAddHabitPress: () => void;
   onShareInvite: () => void;
-}> = React.memo(({ linkedHabits, accentColor, onToggleHabit, onAddHabitPress, onShareInvite }) => {
+}> = React.memo(({ linkedHabits, accentColor, onToggleHabit, onOpenHabit, onAddHabitPress, onShareInvite }) => {
   const accent = ACCENT_PALETTES[accentColor];
 
   return (
@@ -328,7 +338,7 @@ export const ChallengeLinkedHabitsSection: React.FC<{
           ? 100
           : Math.round((h.currentValue / Math.max(h.targetCount, 1)) * 100);
         return (
-          <View key={h.id} style={styles.habitCard}>
+          <Pressable key={h.id} onPress={() => onOpenHabit(h.id)} style={styles.habitCard}>
             <CardPatternBackdrop />
             <BeautifulHabitIcon icon={h.icon} title={h.title} size={46} filled />
             <View style={{ flex: 1, marginHorizontal: 12 }}>
@@ -345,7 +355,10 @@ export const ChallengeLinkedHabitsSection: React.FC<{
               </Text>
             </View>
             <Pressable
-              onPress={() => onToggleHabit(h.id)}
+              onPress={(e) => {
+                e.stopPropagation();
+                onToggleHabit(h.id);
+              }}
               hitSlop={8}
               style={({ pressed }) => [
                 styles.checkBtn,
@@ -355,7 +368,7 @@ export const ChallengeLinkedHabitsSection: React.FC<{
             >
               {h.isCompleted && <Ionicons name="checkmark" size={18} color="#FFFFFF" />}
             </Pressable>
-          </View>
+          </Pressable>
         );
       })}
 
@@ -379,54 +392,84 @@ export const ChallengeLinkedHabitsSection: React.FC<{
   );
 });
 
-/** Inline Add-Habit Picker Modal from Challenge Detail */
+/** Inline Add-Habit Multi-Select Sheet matching Screenshot 3 */
 export const ChallengeAddHabitSheet: React.FC<{
   visible: boolean;
   allHabits: HabitWithStatus[];
   selectedIds: string[];
   accentColor: AccentColorKey;
-  onToggleId: (id: string) => void;
+  onAddSelected: (ids: string[]) => void;
   onClose: () => void;
-}> = React.memo(({ visible, allHabits, selectedIds, accentColor, onToggleId, onClose }) => {
+}> = React.memo(({ visible, allHabits, selectedIds, accentColor, onAddSelected, onClose }) => {
   const accent = ACCENT_PALETTES[accentColor];
+  const [pickedIds, setPickedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (visible) setPickedIds([]);
+  }, [visible]);
+
   if (!visible) return null;
 
+  const available = allHabits.filter((h) => !selectedIds.includes(h.id));
+  const togglePick = (id: string) => {
+    setPickedIds((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]));
+  };
+
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.modalRoot}>
         <Pressable style={styles.modalBackdrop} onPress={onClose} />
         <View style={styles.modalSheet}>
           <View style={styles.modalHandle} />
           <View style={styles.modalHead}>
+            <View style={styles.sheetPlusSq}>
+              <CardPatternBackdrop />
+              <Ionicons name="add" size={20} color="#0F172A" />
+            </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.modalTitle}>Select habits</Text>
-              <Text style={styles.modalSub}>Up to 5 habits</Text>
+              <Text style={styles.modalTitle}>Add a habit</Text>
+              <Text style={styles.modalSub}>Counts from today onward</Text>
             </View>
             <Pressable onPress={onClose} hitSlop={10}>
               <Ionicons name="close" size={22} color="#475569" />
             </Pressable>
           </View>
-          <ScrollView style={{ maxHeight: 300 }} showsVerticalScrollIndicator={false}>
-            {allHabits.map((h) => {
-              const selected = selectedIds.includes(h.id);
-              return (
-                <Pressable key={h.id} onPress={() => onToggleId(h.id)} style={styles.pickRow}>
-                  <BeautifulHabitIcon icon={h.icon} title={h.title} size={36} filled={false} />
-                  <Text style={styles.pickTitle} numberOfLines={1}>{h.title}</Text>
-                  <View
-                    style={[
-                      styles.pickCircle,
-                      selected && { backgroundColor: accent.primary, borderColor: accent.primary },
-                    ]}
-                  >
-                    {selected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
-                  </View>
-                </Pressable>
-              );
-            })}
+
+          <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
+            {available.length === 0 ? (
+              <Text style={styles.allLinkedTxt}>All your active habits are already in this challenge.</Text>
+            ) : (
+              available.map((h) => {
+                const selected = pickedIds.includes(h.id);
+                return (
+                  <Pressable key={h.id} onPress={() => togglePick(h.id)} style={styles.pickRow}>
+                    <BeautifulHabitIcon icon={h.icon} title={h.title} size={40} filled={false} />
+                    <Text style={styles.pickTitle} numberOfLines={1}>{h.title}</Text>
+                    <View
+                      style={[
+                        styles.pickCircle,
+                        selected && { backgroundColor: accent.primary, borderColor: accent.primary },
+                      ]}
+                    >
+                      {selected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
+                    </View>
+                  </Pressable>
+                );
+              })
+            )}
           </ScrollView>
-          <Pressable onPress={onClose} style={[styles.doneBtn, { backgroundColor: accent.primary }]}>
-            <Text style={styles.doneBtnTxt}>Done</Text>
+
+          <Pressable
+            disabled={pickedIds.length === 0}
+            onPress={() => onAddSelected(pickedIds)}
+            style={[
+              styles.doneBtn,
+              { backgroundColor: pickedIds.length > 0 ? accent.primary : '#E2E8F0' },
+            ]}
+          >
+            <Text style={[styles.doneBtnTxt, pickedIds.length === 0 && { color: '#94A3B8' }]}>
+              Add to challenge
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -472,8 +515,21 @@ const styles = StyleSheet.create({
   pillsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   badgePill: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: 10 },
   badgePillTxt: { fontSize: 12.5, fontWeight: '600' },
-  reasonTxt: { fontSize: 14.5, color: '#0F172A', marginBottom: 10 },
+  reasonTxt: { fontSize: 14.5, color: '#0F172A', marginBottom: 8 },
+  ruleHeading: { fontSize: 14.5, fontWeight: '700', color: '#0F172A', marginBottom: 4 },
   linkedNamesTxt: { fontSize: 13.5, color: '#64748B', lineHeight: 19 },
+  cellGlyph: { marginTop: 1 },
+  sheetPlusSq: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    marginRight: 12,
+  },
+  allLinkedTxt: { fontSize: 14, color: '#64748B', textAlign: 'center', paddingVertical: 24 },
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 22,

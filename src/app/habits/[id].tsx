@@ -11,8 +11,10 @@ import { HabitDetailCalendarCard } from '../../components/habits/detail/HabitDet
 import { HabitDetailChallengeCard } from '../../components/habits/detail/HabitDetailChallengeCard';
 import { HabitDetailInsightsCard } from '../../components/habits/detail/HabitDetailInsightsCard';
 import {
-  AddHabitNoteModal, HabitActivityModal, HabitDetailAboutCard,
-  HabitDetailNotesCard, HabitDetailStatisticsCard, HabitOptionsModal,
+  HabitDetailAboutCard,
+  HabitDetailModals,
+  HabitDetailNotesCard,
+  HabitDetailStatisticsCard,
 } from '../../components/habits/detail/HabitDetailStatsNotesAbout';
 import { Text } from '../../components/common/ThemedText';
 
@@ -98,39 +100,31 @@ export default function HabitDetailScreen() {
           <>
             <HabitDetailStatisticsCard
               statRangeLabel={a.statRangeLabel} statBars={a.statBars}
-              statAvgLineRatio={a.statAvgLineRatio} dailyAvgLabel={a.dailyAvgLabel}
+              statAvgLineRatio={a.statAvgLineRatio} curDailyAvg={a.curDailyAvg}
+              goalTarget={a.goalTarget} goalUnit={a.goalUnit} dailyAvgLabel={a.dailyAvgLabel}
               avgDeltaPct={a.avgDeltaPct} bestDayValueLabel={a.bestDayValueLabel}
               bestDayDateLabel={a.bestDayDateLabel} totalValueLabel={a.totalValueLabel}
               daysOnGoal={a.daysOnGoal} statRangeDays={a.statRangeDays}
               daysOnGoalPct={a.daysOnGoalPct} accentPrimary={accent.primary}
-              onCycleRange={d.handleCycleStatRange}
+              accentTint={accent.tint} onCycleRange={d.handleCycleStatRange}
             />
             <HabitDetailNotesCard
               notes={a.notesList} accentTint={accent.tint}
               onAddNotePress={() => d.setNoteModalVisible(true)}
             />
             <HabitDetailAboutCard
-              startedLabel={a.startedLabel} remindersLabel="Off"
+              startedLabel={a.startedLabel} remindersLabel={a.remindersLabel}
               onEditSchedule={d.handleEditHabit}
+              onOpenReminders={() => d.setRemindersModalVisible(true)}
               onOpenActivity={() => d.setActivityModalVisible(true)}
             />
           </>
         )}
       </Animated.ScrollView>
 
-      <HabitOptionsModal
-        visible={d.optionsVisible} onClose={() => d.setOptionsVisible(false)}
-        onShare={d.handleShareHabit} onOpenChallenge={() => d.handleOpenChallenge(a.challengeCard?.challenge.id)}
-        onAutomate={() => { d.setOptionsVisible(false); d.handleEditHabit(); }}
-        onArchive={d.handleArchiveHabit} onDelete={d.handleDeleteHabit}
-      />
-      <AddHabitNoteModal
-        visible={d.noteModalVisible} accentPrimary={accent.primary}
-        onSave={d.handleSaveNote} onClose={() => d.setNoteModalVisible(false)}
-      />
-      <HabitActivityModal
-        visible={d.activityModalVisible} logs={d.rawLogs}
-        onClose={() => d.setActivityModalVisible(false)}
+      <HabitDetailModals
+        d={d} habitTitle={d.habit.title} unit={d.habit.unit}
+        accentPrimary={accent.primary} accentTint={accent.tint}
       />
     </View>
   );
