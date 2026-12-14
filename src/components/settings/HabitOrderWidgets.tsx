@@ -7,9 +7,9 @@ import Animated, {
   useAnimatedStyle,
   withSpring,
   withTiming,
-  runOnJS,
 } from 'react-native-reanimated';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
+import { usePanGesture, GestureDetector } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path } from 'react-native-svg';
 import { HabitWithStatus } from '../../types/habit';
@@ -91,73 +91,69 @@ const DraggableOrderCard: React.FC<DraggableOrderCardProps> = React.memo(({
           ? 'Weekends'
           : 'Custom';
 
-  const makeDragGesture = useCallback(
-    (activateAfterMs: number) => {
-      let g = Gesture.Pan();
-      if (activateAfterMs > 0) {
-        g = g.activateAfterLongPress(activateAfterMs);
-      } else {
-        g = g.minDistance(2);
-      }
-      return g
-        .onStart(() => {
-          'worklet';
-          activeItemSv.value = index;
-          const startTop = getTopForSlot(slotsSv.value[index], slotsSv.value, heightsSv.value);
-          dragStartTopSv.value = startTop;
-          dragTopSv.value = startTop;
-          runOnJS(onPickupHaptic)();
-        })
-        .onUpdate((e) => {
-          'worklet';
-          if (activeItemSv.value !== index) return;
-          const nextTop = dragStartTopSv.value + e.translationY;
-          dragTopSv.value = nextTop;
+  const buildPanConfig = useCallback(
+    (activateAfterMs: number) => ({
+      ...(activateAfterMs > 0
+        ? { activateAfterLongPress: activateAfterMs }
+        : { minDistance: 2 }),
+      onActivate: () => {
+        'worklet';
+        activeItemSv.value = index;
+        const startTop = getTopForSlot(slotsSv.value[index], slotsSv.value, heightsSv.value);
+        dragStartTopSv.value = startTop;
+        dragTopSv.value = startTop;
+        scheduleOnRN(onPickupHaptic);
+      },
+      onUpdate: (e: { translationY: number }) => {
+        'worklet';
+        if (activeItemSv.value !== index) return;
+        const nextTop = dragStartTopSv.value + e.translationY;
+        dragTopSv.value = nextTop;
 
-          const myH = heightsSv.value[index] || ESTIMATED_ROW_HEIGHT;
-          const centerY = nextTop + myH * 0.5;
-          const slots = slotsSv.value;
-          const curSlot = slots[index];
+        const myH = heightsSv.value[index] || ESTIMATED_ROW_HEIGHT;
+        const centerY = nextTop + myH * 0.5;
+        const slots = slotsSv.value;
+        const curSlot = slots[index];
 
-          if (curSlot > 0) {
-            const prevIdx = findItemAtSlot(curSlot - 1, slots);
-            if (prevIdx !== -1) {
-              const prevTop = getTopForSlot(curSlot - 1, slots, heightsSv.value);
-              const prevMid = prevTop + (heightsSv.value[prevIdx] || ESTIMATED_ROW_HEIGHT) * 0.55;
-              if (centerY < prevMid) {
-                const nextSlots = [...slots];
-                nextSlots[index] = curSlot - 1;
-                nextSlots[prevIdx] = curSlot;
-                slotsSv.value = nextSlots;
-                runOnJS(onSwapHaptic)();
-                return;
-              }
+        if (curSlot > 0) {
+          const prevIdx = findItemAtSlot(curSlot - 1, slots);
+          if (prevIdx !== -1) {
+            const prevTop = getTopForSlot(curSlot - 1, slots, heightsSv.value);
+            const prevMid = prevTop + (heightsSv.value[prevIdx] || ESTIMATED_ROW_HEIGHT) * 0.55;
+            if (centerY < prevMid) {
+              const nextSlots = [...slots];
+              nextSlots[index] = curSlot - 1;
+              nextSlots[prevIdx] = curSlot;
+              slotsSv.value = nextSlots;
+              scheduleOnRN(onSwapHaptic);
+              return;
             }
           }
+        }
 
-          if (curSlot < count - 1) {
-            const nextIdx = findItemAtSlot(curSlot + 1, slots);
-            if (nextIdx !== -1) {
-              const nextItemTop = getTopForSlot(curSlot + 1, slots, heightsSv.value);
-              const nextMid = nextItemTop + (heightsSv.value[nextIdx] || ESTIMATED_ROW_HEIGHT) * 0.45;
-              if (centerY > nextMid) {
-                const nextSlots = [...slots];
-                nextSlots[index] = curSlot + 1;
-                nextSlots[nextIdx] = curSlot;
-                slotsSv.value = nextSlots;
-                runOnJS(onSwapHaptic)();
-              }
+        if (curSlot < count - 1) {
+          const nextIdx = findItemAtSlot(curSlot + 1, slots);
+          if (nextIdx !== -1) {
+            const nextItemTop = getTopForSlot(curSlot + 1, slots, heightsSv.value);
+            const nextMid = nextItemTop + (heightsSv.value[nextIdx] || ESTIMATED_ROW_HEIGHT) * 0.45;
+            if (centerY > nextMid) {
+              const nextSlots = [...slots];
+              nextSlots[index] = curSlot + 1;
+              nextSlots[nextIdx] = curSlot;
+              slotsSv.value = nextSlots;
+              scheduleOnRN(onSwapHaptic);
             }
           }
-        })
-        .onFinalize(() => {
-          'worklet';
-          if (activeItemSv.value !== index) return;
-          const finalSlots = [...slotsSv.value];
-          activeItemSv.value = -1;
-          runOnJS(onCommitOrder)(finalSlots);
-        });
-    },
+        }
+      },
+      onFinalize: () => {
+        'worklet';
+        if (activeItemSv.value !== index) return;
+        const finalSlots = [...slotsSv.value];
+        activeItemSv.value = -1;
+        scheduleOnRN(onCommitOrder, finalSlots);
+      },
+    }),
     [
       index,
       count,
@@ -172,9 +168,12 @@ const DraggableOrderCard: React.FC<DraggableOrderCardProps> = React.memo(({
     ]
   );
 
+  const handleConfig = useMemo(() => buildPanConfig(0), [buildPanConfig]);
+  const cardConfig = useMemo(() => buildPanConfig(110), [buildPanConfig]);
+
   // Grabbing the 6-dot handle activates immediately; card body lifts after fast 110ms hold
-  const handleGesture = useMemo(() => makeDragGesture(0), [makeDragGesture]);
-  const cardGesture = useMemo(() => makeDragGesture(110), [makeDragGesture]);
+  const handleGesture = usePanGesture(handleConfig);
+  const cardGesture = usePanGesture(cardConfig);
 
   const cardAnimStyle = useAnimatedStyle(() => {
     const isDragging = activeItemSv.value === index;

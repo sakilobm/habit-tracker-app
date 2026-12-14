@@ -11,14 +11,14 @@ import Animated, {
   FadeIn,
   SharedValue,
   cancelAnimation,
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   withTiming,
   withRepeat,
 } from 'react-native-reanimated';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
+import { usePanGesture, GestureDetector } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../common/ThemedText';
@@ -174,16 +174,16 @@ const UnifiedStatsCardRow: React.FC<CardRowProps> = React.memo(
       onToggleCard(cardId);
     }, [cardId, onToggleCard]);
 
-    const panGesture = Gesture.Pan()
-      .enabled(isEditMode)
-      .minDistance(2)
-      .onStart(() => {
+    const panGesture = usePanGesture({
+      enabled: isEditMode,
+      minDistance: 2,
+      onActivate: () => {
         'worklet';
         activeIdSv.value = cardId;
         dragTranslationYSv.value = 0;
-        runOnJS(onDragStart)();
-      })
-      .onUpdate((e) => {
+        scheduleOnRN(onDragStart);
+      },
+      onUpdate: (e) => {
         'worklet';
         dragTranslationYSv.value = e.translationY;
 
@@ -220,10 +220,10 @@ const UnifiedStatsCardRow: React.FC<CardRowProps> = React.memo(
           const [moved] = updated.splice(activeSlotIdx, 1);
           updated.splice(targetIdx, 0, moved);
           slotsSv.value = updated;
-          runOnJS(onDragSwapHaptic)();
+          scheduleOnRN(onDragSwapHaptic);
         }
-      })
-      .onEnd(() => {
+      },
+      onDeactivate: () => {
         'worklet';
         const finalOrder = [...slotsSv.value];
         const prevOrder = naturalOrderSv.value;
@@ -239,18 +239,19 @@ const UnifiedStatsCardRow: React.FC<CardRowProps> = React.memo(
         naturalOrderSv.value = finalOrder;
         activeIdSv.value = null;
         dragTranslationYSv.value = 0;
-        runOnJS(onDragEndCommit)(didChange ? finalOrder : prevOrder);
-      })
-      .onFinalize(() => {
+        scheduleOnRN(onDragEndCommit, didChange ? finalOrder : prevOrder);
+      },
+      onFinalize: () => {
         'worklet';
         if (activeIdSv.value === cardId) {
           const finalOrder = [...slotsSv.value];
           naturalOrderSv.value = finalOrder;
           activeIdSv.value = null;
           dragTranslationYSv.value = 0;
-          runOnJS(onDragEndCommit)(finalOrder);
+          scheduleOnRN(onDragEndCommit, finalOrder);
         }
-      });
+      },
+    });
 
     // Staggered wave phases for slow continuous boat-on-sea rocking motion
     const phaseY = index * 0.65;
