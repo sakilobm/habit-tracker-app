@@ -452,7 +452,7 @@ export function useHabitDetail(habitId: string) {
 
   const handleEditHabit = useCallback(() => {
     void Haptics.selectionAsync();
-    router.push({ pathname: '/habits/create', params: { editId: habitId } } as any);
+    router.push({ pathname: '/habits/edit/[id]', params: { id: habitId } } as any);
   }, [habitId, router]);
 
   const handleSelectCalPeriod = useCallback((next: DetailCalendarPeriod) => {

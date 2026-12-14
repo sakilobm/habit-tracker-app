@@ -1,6 +1,37 @@
 import { getDatabase } from './database';
-import { Habit, HabitLog, HabitLogStatus, HabitWithStatus, HabitStatistics } from '../../types/habit';
+import {
+  Habit,
+  HabitComparator,
+  HabitLog,
+  HabitLogStatus,
+  HabitPriority,
+  HabitWithStatus,
+  HabitStatistics,
+} from '../../types/habit';
 import { format, subDays } from 'date-fns';
+
+function mapHabitRow(row: any, forceArchived?: boolean): Habit {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description || '',
+    icon: row.icon || 'sparkles',
+    category: row.category || 'general',
+    timeOfDay: row.time_of_day,
+    frequencyType: row.frequency_type,
+    frequencyDays: row.frequency_days ? row.frequency_days.split(',').map(Number) : [1, 2, 3, 4, 5, 6, 7],
+    targetCount: row.target_count || 1,
+    unit: row.unit || 'times',
+    createdAt: row.created_at,
+    archived: forceArchived !== undefined ? forceArchived : Boolean(row.archived),
+    color: row.color || undefined,
+    priority: (row.priority as HabitPriority) || 'medium',
+    comparator: (row.comparator as HabitComparator) || 'at_least',
+    startDate: row.start_date || undefined,
+    endDate: row.end_date || undefined,
+    remindersJson: row.reminders_json || undefined,
+  };
+}
 
 /**
  * SQLite Repository for Habits and Daily Logs
@@ -16,20 +47,7 @@ export const habitRepository = {
       `SELECT * FROM habits WHERE archived = 0 ORDER BY created_at ASC`
     );
 
-    return rows.map((row) => ({
-      id: row.id,
-      title: row.title,
-      description: row.description || '',
-      icon: row.icon || 'sparkles',
-      category: row.category || 'general',
-      timeOfDay: row.time_of_day,
-      frequencyType: row.frequency_type,
-      frequencyDays: row.frequency_days ? row.frequency_days.split(',').map(Number) : [1, 2, 3, 4, 5, 6, 7],
-      targetCount: row.target_count || 1,
-      unit: row.unit || 'times',
-      createdAt: row.created_at,
-      archived: Boolean(row.archived),
-    }));
+    return rows.map((row) => mapHabitRow(row));
   },
 
   /**
@@ -41,20 +59,7 @@ export const habitRepository = {
       `SELECT * FROM habits WHERE archived = 1 ORDER BY created_at DESC`
     );
 
-    return rows.map((row) => ({
-      id: row.id,
-      title: row.title,
-      description: row.description || '',
-      icon: row.icon || 'sparkles',
-      category: row.category || 'general',
-      timeOfDay: row.time_of_day,
-      frequencyType: row.frequency_type,
-      frequencyDays: row.frequency_days ? row.frequency_days.split(',').map(Number) : [1, 2, 3, 4, 5, 6, 7],
-      targetCount: row.target_count || 1,
-      unit: row.unit || 'times',
-      createdAt: row.created_at,
-      archived: true,
-    }));
+    return rows.map((row) => mapHabitRow(row, true));
   },
 
   /**
@@ -130,8 +135,10 @@ export const habitRepository = {
   insertHabit(habit: Habit): void {
     const db = getDatabase();
     db.runSync(
-      `INSERT INTO habits (id, title, description, icon, category, time_of_day, frequency_type, frequency_days, target_count, unit, created_at, archived)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO habits (
+         id, title, description, icon, category, time_of_day, frequency_type, frequency_days,
+         target_count, unit, created_at, archived, color, priority, comparator, start_date, end_date, reminders_json
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         habit.id,
         habit.title,
@@ -145,6 +152,12 @@ export const habitRepository = {
         habit.unit,
         habit.createdAt,
         habit.archived ? 1 : 0,
+        habit.color || '',
+        habit.priority || 'medium',
+        habit.comparator || 'at_least',
+        habit.startDate || '',
+        habit.endDate || '',
+        habit.remindersJson || '[]',
       ]
     );
   },
@@ -190,7 +203,11 @@ export const habitRepository = {
   updateHabit(habit: Habit): void {
     const db = getDatabase();
     db.runSync(
-      `UPDATE habits SET title = ?, description = ?, icon = ?, category = ?, time_of_day = ?, frequency_type = ?, frequency_days = ?, target_count = ?, unit = ? WHERE id = ?`,
+      `UPDATE habits SET
+         title = ?, description = ?, icon = ?, category = ?, time_of_day = ?,
+         frequency_type = ?, frequency_days = ?, target_count = ?, unit = ?,
+         color = ?, priority = ?, comparator = ?, start_date = ?, end_date = ?, reminders_json = ?
+       WHERE id = ?`,
       [
         habit.title,
         habit.description,
@@ -201,6 +218,12 @@ export const habitRepository = {
         habit.frequencyDays.join(','),
         habit.targetCount,
         habit.unit,
+        habit.color || '',
+        habit.priority || 'medium',
+        habit.comparator || 'at_least',
+        habit.startDate || '',
+        habit.endDate || '',
+        habit.remindersJson || '[]',
         habit.id,
       ]
     );

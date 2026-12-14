@@ -1,4 +1,4 @@
-import { FrequencyType, TimeOfDay } from '../../../types/habit';
+import { FrequencyType, HabitComparator, HabitPriority, TimeOfDay } from '../../../types/habit';
 
 export type WizardStepKey = 'basics' | 'measure' | 'schedule' | 'review';
 
@@ -12,7 +12,49 @@ export type HabitMeasureType =
   | 'counter'
   | 'rating';
 
-export type GoalComparator = 'at_least' | 'exact' | 'at_most';
+export type GoalComparator = HabitComparator;
+
+export interface ComparatorOptionMeta {
+  id: HabitComparator;
+  symbol: string;
+  title: string;
+  subtitle: string;
+}
+
+export const COMPARATOR_OPTIONS: ComparatorOptionMeta[] = [
+  { id: 'exact', symbol: '=', title: 'Equal to', subtitle: 'Hit exactly the value' },
+  { id: 'at_least', symbol: '≥', title: 'At least', subtitle: 'Reach the value or more' },
+  { id: 'at_most', symbol: '≤', title: 'At most', subtitle: 'Stay under or at the value' },
+  { id: 'less_than', symbol: '<', title: 'Less than', subtitle: 'Stay strictly under the value' },
+  { id: 'greater_than', symbol: '>', title: 'Greater than', subtitle: 'Go strictly over the value' },
+];
+
+export interface PriorityOptionMeta {
+  id: HabitPriority;
+  label: string;
+  bars: 0 | 1 | 2 | 3; // 0 = warning icon
+  activeBg: string;
+  activeBorder: string;
+  activeTint: string;
+}
+
+export const PRIORITY_OPTIONS: PriorityOptionMeta[] = [
+  { id: 'urgent', label: 'Urgent', bars: 0, activeBg: '#F9ECEC', activeBorder: '#E5A1A1', activeTint: '#DC2626' },
+  { id: 'high', label: 'High', bars: 3, activeBg: '#F4EAE4', activeBorder: '#D5B09B', activeTint: '#B45309' },
+  { id: 'medium', label: 'Medium', bars: 2, activeBg: '#E6E7EB', activeBorder: '#B4B9C4', activeTint: '#475569' },
+  { id: 'low', label: 'Low', bars: 1, activeBg: '#E6E7EB', activeBorder: '#B4B9C4', activeTint: '#64748B' },
+];
+
+export const EDIT_DURATION_PRESETS: { label: string; minutes: number }[] = [
+  { label: '5 min', minutes: 5 },
+  { label: '10 min', minutes: 10 },
+  { label: '15 min', minutes: 15 },
+  { label: '20 min', minutes: 20 },
+  { label: '30 min', minutes: 30 },
+  { label: '45 min', minutes: 45 },
+  { label: '1 hr', minutes: 60 },
+  { label: '90m', minutes: 90 },
+];
 
 export interface MeasureTypeMeta {
   id: HabitMeasureType;
@@ -663,6 +705,105 @@ export const EXTRA_HABIT_ICONS: string[] = [
   'clipboard-outline', 'briefcase-outline', 'body-outline', 'walk-outline', 'cafe-outline', 'heart-outline',
   'sparkles-outline', 'sunny-outline', 'leaf-outline', 'flame-outline', 'musical-notes-outline', 'brush-outline',
   'code-slash-outline', 'wallet-outline', 'bed-outline', 'timer-outline', 'bulb-outline', 'happy-outline',
+];
+
+export interface IconCategorySection {
+  id: string;
+  label: string;
+  icons: string[];
+}
+
+export const CATEGORIZED_ICON_SECTIONS: IconCategorySection[] = [
+  {
+    id: 'popular',
+    label: 'Popular',
+    icons: [
+      'water-outline', 'moon-outline', 'barbell-outline', 'walk-outline', 'restaurant-outline',
+      'book-outline', 'clipboard-outline', 'briefcase-outline', 'body-outline', 'bicycle-outline',
+      'cafe-outline', 'alarm-outline', 'wallet-outline', 'heart-outline', 'sparkles-outline',
+      'flame-outline', 'musical-notes-outline', 'leaf-outline', 'paw-outline', 'ban-outline',
+      'sunny-outline', 'bulb-outline', 'medkit-outline', 'trophy-outline', 'airplane-outline',
+      'umbrella-outline', 'card-outline', 'call-outline', 'camera-outline', 'timer-outline',
+    ],
+  },
+  {
+    id: 'health_fitness',
+    label: 'Health & Fitness',
+    icons: [
+      'body-outline', 'bandage-outline', 'bicycle-outline', 'walk-outline', 'barbell-outline',
+      'fitness-outline', 'heart-outline', 'heart-circle-outline', 'heart-half-outline', 'pulse-outline',
+      'medkit-outline', 'medical-outline', 'thermometer-outline', 'footsteps-outline', 'accessibility-outline',
+      'basketball-outline', 'football-outline', 'tennisball-outline', 'baseball-outline', 'bowling-ball-outline',
+      'golf-outline', 'american-football-outline', 'stopwatch-outline', 'timer-outline', 'speedometer-outline',
+      'scale-outline', 'trophy-outline', 'medal-outline', 'ribbon-outline', 'flame-outline',
+      'shield-checkmark-outline', 'nutrition-outline', 'water-outline', 'flash-outline', 'eye-outline',
+    ],
+  },
+  {
+    id: 'food_drink',
+    label: 'Food & Drink',
+    icons: [
+      'water-outline', 'cafe-outline', 'restaurant-outline', 'fast-food-outline', 'pizza-outline',
+      'ice-cream-outline', 'beer-outline', 'wine-outline', 'pint-outline', 'egg-outline',
+      'fish-outline', 'nutrition-outline', 'leaf-outline', 'rose-outline', 'flower-outline',
+      'basket-outline', 'cart-outline', 'storefront-outline', 'flame-outline', 'snow-outline',
+      'beaker-outline', 'flask-outline', 'gift-outline', 'bag-handle-outline', 'bonfire-outline',
+    ],
+  },
+  {
+    id: 'sleep_rest',
+    label: 'Sleep & Rest',
+    icons: [
+      'bed-outline', 'moon-outline', 'cloudy-night-outline', 'partly-sunny-outline', 'cloudy-outline',
+      'rainy-outline', 'thunderstorm-outline', 'snow-outline', 'sunny-outline', 'umbrella-outline',
+      'alarm-outline', 'time-outline', 'hourglass-outline', 'battery-charging-outline', 'battery-full-outline',
+      'battery-half-outline', 'notifications-off-outline', 'eye-off-outline', 'volume-mute-outline', 'planet-outline',
+    ],
+  },
+  {
+    id: 'mind_wellness',
+    label: 'Mind & Wellness',
+    icons: [
+      'sparkles-outline', 'happy-outline', 'flower-outline', 'leaf-outline', 'heart-outline',
+      'infinite-outline', 'prism-outline', 'compass-outline', 'rose-outline', 'earth-outline',
+      'contrast-outline',
+    ],
+  },
+  {
+    id: 'productivity_work',
+    label: 'Productivity & Work',
+    icons: [
+      'time-outline', 'document-text-outline', 'folder-open-outline', 'calendar-outline', 'alarm-outline',
+      'checkmark-done-outline', 'checkbox-outline', 'bar-chart-outline', 'stats-chart-outline', 'briefcase-outline',
+      'laptop-outline', 'desktop-outline', 'terminal-outline', 'code-slash-outline', 'code-working-outline',
+      'git-branch-outline', 'git-commit-outline', 'layers-outline', 'grid-outline', 'list-outline',
+      'pencil-outline', 'create-outline', 'clipboard-outline', 'calendar-number-outline', 'today-outline',
+      'mail-outline', 'send-outline', 'call-outline', 'chatbubbles-outline', 'build-outline',
+      'construct-outline', 'hammer-outline', 'cog-outline', 'options-outline', 'rocket-outline',
+      'flag-outline', 'pin-outline', 'bookmark-outline', 'albums-outline', 'archive-outline',
+    ],
+  },
+  {
+    id: 'learning',
+    label: 'Learning',
+    icons: [
+      'book-outline', 'library-outline', 'journal-outline', 'reader-outline', 'newspaper-outline',
+      'school-outline', 'bulb-outline', 'telescope-outline', 'language-outline', 'globe-outline',
+      'easel-outline', 'brush-outline', 'color-palette-outline', 'color-wand-outline', 'musical-note-outline',
+      'musical-notes-outline', 'headset-outline', 'mic-outline', 'film-outline', 'game-controller-outline',
+      'extension-puzzle-outline', 'dice-outline', 'glasses-outline', 'document-outline', 'bookmarks-outline',
+    ],
+  },
+  {
+    id: 'finance_lifestyle',
+    label: 'Finance & Home',
+    icons: [
+      'wallet-outline', 'cash-outline', 'card-outline', 'receipt-outline', 'pricetag-outline',
+      'trending-up-outline', 'pie-chart-outline', 'calculator-outline', 'home-outline', 'key-outline',
+      'lock-closed-outline', 'car-outline', 'bus-outline', 'train-outline', 'boat-outline',
+      'airplane-outline', 'map-outline', 'shirt-outline', 'bag-outline', 'people-outline',
+    ],
+  },
 ];
 
 export const REVIEW_COLOR_SWATCHES: string[] = [

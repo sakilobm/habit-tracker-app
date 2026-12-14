@@ -59,5 +59,22 @@ export async function initializeDatabase(): Promise<void> {
       value TEXT NOT NULL
     );
   `);
+
+  const existingCols = new Set(
+    db.getAllSync<{ name: string }>('PRAGMA table_info(habits)').map((col) => col.name)
+  );
+  const optionalCols: [string, string][] = [
+    ['color', "TEXT DEFAULT ''"],
+    ['priority', "TEXT DEFAULT 'medium'"],
+    ['comparator', "TEXT DEFAULT 'at_least'"],
+    ['start_date', "TEXT DEFAULT ''"],
+    ['end_date', "TEXT DEFAULT ''"],
+    ['reminders_json', "TEXT DEFAULT '[]'"],
+  ];
+  for (const [col, def] of optionalCols) {
+    if (!existingCols.has(col)) {
+      db.execSync(`ALTER TABLE habits ADD COLUMN ${col} ${def};`);
+    }
+  }
 }
 

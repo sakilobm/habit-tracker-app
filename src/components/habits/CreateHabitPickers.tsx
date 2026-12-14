@@ -38,6 +38,7 @@ import {
 } from '../../features/habits/constants/habitCreationData';
 import type { useCreateHabitWizard } from '../../features/habits/hooks/useCreateHabitWizard';
 import { AllPresetsModal, MeasuredInModal } from './CreateHabitModals';
+import { CategorizedIconModal } from './edit/HabitEditPickers';
 
 /* -------------------------------------------------------------------------- */
 /* 1. Pick a Time Bottom Sheet (Screenshots 2-5)                               */
@@ -712,56 +713,7 @@ export const MoreIconsModal: React.FC<{
   accentTint: string;
   onSelectIcon: (icon: string) => void;
   onClose: () => void;
-}> = React.memo(({ visible, selectedIcon, accentColor, accentTint, onSelectIcon, onClose }) => {
-  const { width: windowWidth } = useWindowDimensions();
-  if (!visible) return null;
-  const tileSize = Math.max(44, Math.floor((windowWidth - 36 - 50) / 6));
-
-  return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <GestureHandlerRootView style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={styles.sheet}>
-          <View style={styles.handle} />
-          <View style={styles.headerRow}>
-            <View style={styles.iconSquare}>
-              <Ionicons name={selectedIcon as any} size={20} color={accentColor} style={styles.iconCenter} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.sheetTitle}>Choose icon</Text>
-              <Text style={styles.sheetSub}>Pick the icon shown on your habit card</Text>
-            </View>
-            <Pressable onPress={onClose} hitSlop={10}>
-              <Ionicons name="close" size={22} color="#475569" />
-            </Pressable>
-          </View>
-
-          <View style={styles.moreIconsGrid}>
-            {EXTRA_HABIT_ICONS.map((ic) => {
-              const active = ic === selectedIcon;
-              return (
-                <Pressable
-                  key={ic}
-                  onPress={() => {
-                    onSelectIcon(ic);
-                    onClose();
-                  }}
-                  style={[
-                    styles.moreIconTile,
-                    { width: tileSize, height: tileSize },
-                    active && { backgroundColor: accentTint, borderColor: `${accentColor}44` },
-                  ]}
-                >
-                  <Ionicons name={ic as any} size={21} color={active ? accentColor : '#1E293B'} style={styles.iconCenter} />
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-      </GestureHandlerRootView>
-    </Modal>
-  );
-});
+}> = CategorizedIconModal;
 
 /* -------------------------------------------------------------------------- */
 /* 4. Interactive HSV + Hex Color Picker Modal (Screenshot 10)                */

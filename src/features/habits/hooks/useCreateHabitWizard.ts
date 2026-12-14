@@ -216,6 +216,11 @@ export function useCreateHabitWizard(editHabitId?: string) {
       frequencyDays,
       targetCount: resolvedTarget,
       unit: resolvedUnit,
+      color: habitColor,
+      comparator,
+      startDate: format(startDate, 'yyyy-MM-dd'),
+      endDate: endDateEnabled && endDate ? format(endDate, 'yyyy-MM-dd') : '',
+      remindersJson: remindersEnabled ? JSON.stringify(reminders) : '[]',
     };
 
     if (editingTarget) {

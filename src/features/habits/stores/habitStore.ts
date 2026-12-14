@@ -1,6 +1,14 @@
 import { create } from 'zustand';
 import { format } from 'date-fns';
-import { FrequencyType, Habit, HabitLayoutMode, HabitWithStatus, TimeOfDay } from '../../../types/habit';
+import {
+  FrequencyType,
+  Habit,
+  HabitComparator,
+  HabitLayoutMode,
+  HabitPriority,
+  HabitWithStatus,
+  TimeOfDay,
+} from '../../../types/habit';
 import { habitRepository } from '../../../services/db/habitRepository';
 import { initializeDatabase } from '../../../services/db/database';
 import { seedInitialHabitsIfNeeded } from '../../../services/db/seedData';
@@ -15,6 +23,12 @@ export interface CreateHabitPayload {
   frequencyDays: number[];
   targetCount: number;
   unit: string;
+  color?: string;
+  priority?: HabitPriority;
+  comparator?: HabitComparator;
+  startDate?: string;
+  endDate?: string;
+  remindersJson?: string;
 }
 
 interface HabitStoreState {
@@ -171,6 +185,12 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
       targetCount: Math.max(1, Math.round(payload.targetCount || 1)),
       unit: payload.unit || 'times',
       createdAt: new Date().toISOString(),
+      color: payload.color,
+      priority: payload.priority || 'medium',
+      comparator: payload.comparator || 'at_least',
+      startDate: payload.startDate,
+      endDate: payload.endDate,
+      remindersJson: payload.remindersJson,
     };
     habitRepository.insertHabit(newHabit);
     get().loadHabits();
@@ -203,6 +223,12 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
       targetCount: Math.max(1, Math.round(payload.targetCount || 1)),
       unit: payload.unit || existing?.unit || 'times',
       createdAt: existing?.createdAt || new Date().toISOString(),
+      color: payload.color ?? existing?.color,
+      priority: payload.priority ?? existing?.priority ?? 'medium',
+      comparator: payload.comparator ?? existing?.comparator ?? 'at_least',
+      startDate: payload.startDate !== undefined ? payload.startDate : existing?.startDate,
+      endDate: payload.endDate !== undefined ? payload.endDate : existing?.endDate,
+      remindersJson: payload.remindersJson !== undefined ? payload.remindersJson : existing?.remindersJson,
     };
     habitRepository.updateHabit(updatedHabit);
     get().loadHabits();

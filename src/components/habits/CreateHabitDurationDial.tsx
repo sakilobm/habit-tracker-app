@@ -22,6 +22,7 @@ interface DialProps {
   accentPrimary: string;
   accentSoft: string;
   accentTint: string;
+  showComparatorDropdown?: boolean;
   onSetDialMinutes: (mins: number) => void;
   onSelectTotalMinutes: (mins: number) => void;
   onChangeDelta: (delta: number) => void;
@@ -30,8 +31,10 @@ interface DialProps {
 
 const COMPARATOR_LABELS: Record<GoalComparator, string> = {
   at_least: '≥  At least',
-  exact: '=  Exact',
+  exact: '=  Equal to',
   at_most: '≤  At most',
+  less_than: '<  Less than',
+  greater_than: '>  Greater than',
 };
 
 /**
@@ -45,6 +48,7 @@ export const CreateHabitDurationDial: React.FC<DialProps> = React.memo(
     accentPrimary,
     accentSoft,
     accentTint,
+    showComparatorDropdown,
     onSetDialMinutes,
     onSelectTotalMinutes,
     onChangeDelta,
@@ -194,7 +198,7 @@ export const CreateHabitDurationDial: React.FC<DialProps> = React.memo(
             style={[styles.comparatorPill, { backgroundColor: accentTint }]}
           >
             <Text style={[styles.comparatorTxt, { color: accentPrimary }]}>
-              {COMPARATOR_LABELS[comparator]}
+              {COMPARATOR_LABELS[comparator]}{showComparatorDropdown ? '  ▾' : ''}
             </Text>
           </Pressable>
 

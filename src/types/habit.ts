@@ -11,6 +11,10 @@ export type FrequencyType = 'every_day' | 'weekdays' | 'weekends' | 'custom';
 
 export type HabitLogStatus = 'completed' | 'skipped' | 'pending';
 
+export type HabitPriority = 'urgent' | 'high' | 'medium' | 'low';
+
+export type HabitComparator = 'exact' | 'at_least' | 'at_most' | 'less_than' | 'greater_than';
+
 export interface Habit {
   id: string;
   title: string;
@@ -24,6 +28,12 @@ export interface Habit {
   unit: string;
   createdAt: string;
   archived?: boolean;
+  color?: string;
+  priority?: HabitPriority;
+  comparator?: HabitComparator;
+  startDate?: string;
+  endDate?: string;
+  remindersJson?: string;
 }
 
 export interface HabitLog {

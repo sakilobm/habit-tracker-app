@@ -43,8 +43,10 @@ interface MeasureProps {
 
 const COMPARATOR_LABEL: Record<GoalComparator, string> = {
   at_least: '≥ At least',
-  exact: '= Exact',
+  exact: '= Equal to',
   at_most: '≤ At most',
+  less_than: '< Less than',
+  greater_than: '> Greater than',
 };
 
 /**
