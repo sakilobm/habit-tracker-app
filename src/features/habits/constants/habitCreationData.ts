@@ -55,8 +55,8 @@ export interface WizardCategoryOption {
 export const WIZARD_STEPS: { key: WizardStepKey; label: string; headerTitle: string }[] = [
   { key: 'basics', label: 'Basics', headerTitle: 'Name your habit' },
   { key: 'measure', label: 'Measure', headerTitle: 'How to measure' },
-  { key: 'schedule', label: 'Schedule', headerTitle: 'Schedule' },
-  { key: 'review', label: 'Review', headerTitle: 'Review habit' },
+  { key: 'schedule', label: 'Schedule', headerTitle: 'Set a schedule' },
+  { key: 'review', label: 'Review', headerTitle: 'Final touches' },
 ];
 
 export const DEFAULT_WIZARD_CATEGORIES: WizardCategoryOption[] = [
@@ -590,6 +590,148 @@ export function formatMinutesCompact(totalMins: number): string {
   if (hrs === 0) return `${rem}m`;
   if (rem === 0) return `${hrs}h`;
   return `${hrs}h ${rem}m`;
+}
+
+export type ReminderTriggerType = 'fixed' | 'conditional' | 'smart';
+export type ReminderAlertType = 'notification' | 'silent' | 'alarm' | 'none';
+
+export interface HabitReminderConfig {
+  id: string;
+  startHour12: number;
+  startMinute: number;
+  startAmPm: 'AM' | 'PM';
+  endHour12: number;
+  endMinute: number;
+  endAmPm: 'AM' | 'PM';
+  trigger: ReminderTriggerType;
+  alert: ReminderAlertType;
+  durationMinutes: number; // 0 = None
+  contextLabel?: string;
+}
+
+export const REMINDER_TRIGGER_OPTIONS: {
+  id: ReminderTriggerType;
+  title: string;
+  subtitle: string;
+  icon: string;
+}[] = [
+  { id: 'fixed', title: 'Fixed', subtitle: 'At this time, every scheduled day', icon: 'time-outline' },
+  { id: 'conditional', title: 'Conditional', subtitle: 'Only when a condition is met', icon: 'analytics-outline' },
+  { id: 'smart', title: 'Smart', subtitle: 'Before the time you usually do it', icon: 'sparkles-outline' },
+];
+
+export const REMINDER_ALERT_OPTIONS: {
+  id: ReminderAlertType;
+  title: string;
+  subtitle: string;
+  icon: string;
+}[] = [
+  { id: 'notification', title: 'Notification', subtitle: 'Banner + soft buzz', icon: 'notifications-outline' },
+  { id: 'silent', title: 'Silent', subtitle: 'No sound, no vibration', icon: 'notifications-off-outline' },
+  { id: 'alarm', title: 'Alarm', subtitle: 'Full alarm with sound', icon: 'alarm-outline' },
+  { id: 'none', title: 'No alert', subtitle: 'Only on your calendar', icon: 'calendar-outline' },
+];
+
+export const REMINDER_DURATION_OPTIONS: { label: string; minutes: number }[] = [
+  { label: 'None', minutes: 0 },
+  { label: '5 min', minutes: 5 },
+  { label: '10 min', minutes: 10 },
+  { label: '15 min', minutes: 15 },
+  { label: '30 min', minutes: 30 },
+  { label: '45 min', minutes: 45 },
+  { label: '1 hr', minutes: 60 },
+  { label: '1 hr 30 min', minutes: 90 },
+  { label: '2 hr', minutes: 120 },
+];
+
+export const REVIEW_QUICK_ICONS: string[] = [
+  'water-outline',
+  'moon-outline',
+  'barbell-outline',
+  'bicycle-outline',
+  'restaurant-outline',
+  'book-outline',
+  'clipboard-outline',
+  'briefcase-outline',
+  'body-outline',
+  'walk-outline',
+  'cafe-outline',
+];
+
+export const EXTRA_HABIT_ICONS: string[] = [
+  'water-outline', 'moon-outline', 'barbell-outline', 'bicycle-outline', 'restaurant-outline', 'book-outline',
+  'clipboard-outline', 'briefcase-outline', 'body-outline', 'walk-outline', 'cafe-outline', 'heart-outline',
+  'sparkles-outline', 'sunny-outline', 'leaf-outline', 'flame-outline', 'musical-notes-outline', 'brush-outline',
+  'code-slash-outline', 'wallet-outline', 'bed-outline', 'timer-outline', 'bulb-outline', 'happy-outline',
+];
+
+export const REVIEW_COLOR_SWATCHES: string[] = [
+  '#0EA5E9',
+  '#00C896',
+  '#EF4444',
+  '#F59E0B',
+  '#C084FC',
+  '#4F86F7',
+  '#65C466',
+];
+
+export function formatReminderClock(h12: number, min: number, ampm: 'AM' | 'PM'): string {
+  return `${h12}:${min.toString().padStart(2, '0')} ${ampm}`;
+}
+
+export function addMinutesToClock(
+  h12: number,
+  min: number,
+  ampm: 'AM' | 'PM',
+  addMins: number
+): { hour12: number; minute: number; ampm: 'AM' | 'PM' } {
+  let h24 = h12 % 12;
+  if (ampm === 'PM') h24 += 12;
+  const total = (h24 * 60 + min + Math.max(0, addMins) + 1440) % 1440;
+  const nextH24 = Math.floor(total / 60);
+  const nextMin = total % 60;
+  const nextAmPm: 'AM' | 'PM' = nextH24 >= 12 ? 'PM' : 'AM';
+  const nextH12 = nextH24 % 12 === 0 ? 12 : nextH24 % 12;
+  return { hour12: nextH12, minute: nextMin, ampm: nextAmPm };
+}
+
+export function hsvToHex(h: number, s: number, v: number): string {
+  const hue = ((h % 360) + 360) % 360;
+  const sat = Math.max(0, Math.min(1, s));
+  const val = Math.max(0, Math.min(1, v));
+  const c = val * sat;
+  const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = val - c;
+  let r = 0, g = 0, b = 0;
+  if (hue < 60) { r = c; g = x; }
+  else if (hue < 120) { r = x; g = c; }
+  else if (hue < 180) { g = c; b = x; }
+  else if (hue < 240) { g = x; b = c; }
+  else if (hue < 300) { r = x; b = c; }
+  else { r = c; b = x; }
+  const toHex = (n: number) => Math.round((n + m) * 255).toString(16).padStart(2, '0').toUpperCase();
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+export function hexToHsv(hex: string): { h: number; s: number; v: number } | null {
+  const clean = hex.replace('#', '').trim();
+  if (!/^[0-9A-Fa-f]{6}$/.test(clean)) return null;
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  const s = max === 0 ? 0 : d / max;
+  return { h, s, v: max };
 }
 
 /**

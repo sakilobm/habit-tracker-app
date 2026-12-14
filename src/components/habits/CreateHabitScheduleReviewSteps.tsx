@@ -1,277 +1,544 @@
-import React from 'react';
-import { View, StyleSheet, Pressable, Switch } from 'react-native';
+import React, { useEffect } from 'react';
+import { View, StyleSheet, Pressable, Switch, useWindowDimensions } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
+import { format, isSameDay, startOfDay } from 'date-fns';
 import { Text } from '../common/ThemedText';
 import { CardPatternBackdrop } from '../home/CardPatternBackdrop';
-import { FrequencyType, TimeOfDay } from '../../types/habit';
+import { FrequencyType } from '../../types/habit';
 import {
   formatMinutesCompact,
+  formatReminderClock,
   HabitMeasureType,
+  HabitReminderConfig,
+  REVIEW_COLOR_SWATCHES,
+  REVIEW_QUICK_ICONS,
   WizardCategoryOption,
-  WizardStepKey,
 } from '../../features/habits/constants/habitCreationData';
 import { SectionEyebrow } from './CreateHabitHeader';
 
-const DAY_PILLS = [
-  { num: 1, label: 'M' },
-  { num: 2, label: 'T' },
-  { num: 3, label: 'W' },
-  { num: 4, label: 'T' },
-  { num: 5, label: 'F' },
-  { num: 6, label: 'S' },
-  { num: 7, label: 'S' },
-];
-
-const FREQ_OPTIONS: { id: FrequencyType; label: string; sub: string }[] = [
-  { id: 'every_day', label: 'Every day', sub: 'All 7 days a week' },
-  { id: 'weekdays', label: 'Weekdays', sub: 'Mon – Fri' },
-  { id: 'weekends', label: 'Weekends', sub: 'Sat & Sun' },
-];
-
-const TIME_OPTIONS: { id: TimeOfDay; label: string; icon: string }[] = [
-  { id: 'morning', label: 'Morning', icon: 'sunny-outline' },
-  { id: 'afternoon', label: 'Afternoon', icon: 'partly-sunny-outline' },
-  { id: 'evening', label: 'Evening', icon: 'moon-outline' },
-  { id: 'anytime', label: 'Anytime', icon: 'time-outline' },
-];
+/* -------------------------------------------------------------------------- */
+/* Step 3: Set a Schedule (Screenshot 1)                                      */
+/* -------------------------------------------------------------------------- */
 
 interface ScheduleProps {
   frequencyType: FrequencyType;
   frequencyDays: number[];
-  timeOfDay: TimeOfDay;
-  reminderEnabled: boolean;
-  reminderTime: string;
+  remindersEnabled: boolean;
+  reminders: HabitReminderConfig[];
+  startDate: Date;
+  endDateEnabled: boolean;
+  endDate: Date | null;
   accentPrimary: string;
   accentTint: string;
-  onSelectFrequency: (f: FrequencyType) => void;
-  onToggleCustomDay: (day: number) => void;
-  onSelectTimeOfDay: (t: TimeOfDay) => void;
-  onToggleReminder: (val: boolean) => void;
-  onCycleReminderTime: () => void;
+  onOpenFreqModal: () => void;
+  onToggleReminders: (v: boolean) => void;
+  onCreateNewReminder: () => void;
+  onEditReminder: (id: string) => void;
+  onDeleteReminder: (id: string) => void;
+  onOpenStartDate: () => void;
+  onToggleEndDate: (v: boolean) => void;
+  onOpenEndDate: () => void;
 }
 
-/**
- * Step 3: Schedule (Frequency · Custom Day Circles · Time of Day · Reminder).
- */
 export const CreateHabitScheduleStep: React.FC<ScheduleProps> = React.memo(
   ({
     frequencyType,
     frequencyDays,
-    timeOfDay,
-    reminderEnabled,
-    reminderTime,
+    remindersEnabled,
+    reminders,
+    startDate,
+    endDateEnabled,
+    endDate,
     accentPrimary,
     accentTint,
-    onSelectFrequency,
-    onToggleCustomDay,
-    onSelectTimeOfDay,
-    onToggleReminder,
-    onCycleReminderTime,
-  }) => (
-    <View style={styles.wrap}>
-      <SectionEyebrow num="01" label="FREQUENCY" />
+    onOpenFreqModal,
+    onToggleReminders,
+    onCreateNewReminder,
+    onEditReminder,
+    onDeleteReminder,
+    onOpenStartDate,
+    onToggleEndDate,
+    onOpenEndDate,
+  }) => {
+    const freqTitle =
+      frequencyType === 'every_day'
+        ? 'Every day'
+        : frequencyType === 'weekdays'
+          ? 'Weekdays'
+          : frequencyType === 'weekends'
+            ? 'Weekends'
+            : 'Custom days';
+    const freqSub =
+      frequencyType === 'every_day'
+        ? 'Repeat 7 days a week'
+        : frequencyType === 'weekdays'
+          ? 'Repeat Monday to Friday'
+          : frequencyType === 'weekends'
+            ? 'Saturday & Sunday'
+            : `Repeat ${frequencyDays.length} days a week`;
 
-      <View style={styles.freqList}>
-        {FREQ_OPTIONS.map((opt) => {
-          const active = frequencyType === opt.id;
-          return (
-            <Pressable
-              key={opt.id}
-              onPress={() => onSelectFrequency(opt.id)}
-              style={[
-                styles.freqCard,
-                active && { backgroundColor: accentTint, borderColor: `${accentPrimary}44` },
-              ]}
-            >
-              <View>
-                <Text style={styles.freqTitle}>{opt.label}</Text>
-                <Text style={styles.freqSub}>{opt.sub}</Text>
-              </View>
-              <Ionicons
-                name={active ? 'checkmark-circle' : 'ellipse-outline'}
-                size={22}
-                color={active ? accentPrimary : '#CBD5E1'}
-              />
-            </Pressable>
-          );
-        })}
-      </View>
+    const today = startOfDay(new Date());
+    const startLabel = isSameDay(startDate, today) ? 'Today' : format(startDate, 'MMM d, yyyy');
 
-      <View style={styles.daysCard}>
-        <Text style={styles.daysLabel}>Active days</Text>
-        <View style={styles.daysRow}>
-          {DAY_PILLS.map((d) => {
-            const on = frequencyDays.includes(d.num);
-            return (
-              <Pressable
-                key={d.num}
-                onPress={() => onToggleCustomDay(d.num)}
-                style={[
-                  styles.dayCircle,
-                  on && { backgroundColor: accentPrimary, borderColor: accentPrimary },
-                ]}
-              >
-                <Text style={[styles.dayTxt, on && { color: '#FFFFFF' }]}>{d.label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
+    return (
+      <View style={styles.wrap}>
+        <SectionEyebrow num="01" label="FREQUENCY" />
 
-      <View style={styles.sectionGap}>
-        <SectionEyebrow num="02" label="TIME OF DAY" />
-      </View>
-
-      <View style={styles.timeGrid}>
-        {TIME_OPTIONS.map((opt) => {
-          const active = timeOfDay === opt.id;
-          return (
-            <Pressable
-              key={opt.id}
-              onPress={() => onSelectTimeOfDay(opt.id)}
-              style={[
-                styles.timePill,
-                active && { backgroundColor: accentTint, borderColor: `${accentPrimary}44` },
-              ]}
-            >
-              <Ionicons
-                name={opt.icon as any}
-                size={18}
-                color={active ? accentPrimary : '#475569'}
-              />
-              <Text style={[styles.timeTxt, active && { color: accentPrimary, fontWeight: '700' }]}>
-                {opt.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <View style={styles.sectionGap}>
-        <SectionEyebrow num="03" label="REMINDER" />
-      </View>
-
-      <View style={styles.reminderCard}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.freqTitle}>Daily reminder</Text>
-          <Text style={styles.freqSub}>
-            {reminderEnabled ? `Notifies at ${reminderTime}` : 'Off for this habit'}
-          </Text>
-        </View>
-        {reminderEnabled && (
+        <View style={[styles.freqBannerCard, { backgroundColor: accentTint, borderColor: `${accentPrimary}26` }]}>
+          <View style={[styles.iconTileSquare, { backgroundColor: `${accentPrimary}20` }]}>
+            <Ionicons name="calendar-outline" size={20} color={accentPrimary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.cardMainTitle}>{freqTitle}</Text>
+            <Text style={styles.cardSub}>{freqSub}</Text>
+          </View>
           <Pressable
-            onPress={onCycleReminderTime}
-            style={[styles.timeBadge, { backgroundColor: accentTint }]}
+            onPress={onOpenFreqModal}
+            style={[styles.changeBtn, { backgroundColor: `${accentPrimary}1F` }]}
           >
-            <Text style={[styles.timeBadgeTxt, { color: accentPrimary }]}>{reminderTime}</Text>
+            <Text style={[styles.changeBtnTxt, { color: accentPrimary }]}>Change</Text>
           </Pressable>
-        )}
-        <Switch
-          value={reminderEnabled}
-          onValueChange={onToggleReminder}
-          trackColor={{ false: '#E2E8F0', true: accentPrimary }}
-          thumbColor="#FFFFFF"
-        />
+        </View>
+
+        <View style={styles.secGap}>
+          <SectionEyebrow num="02" label="REMINDER" />
+        </View>
+
+        <View style={styles.reminderShell}>
+          <View style={styles.reminderHeaderRow}>
+            <View style={styles.iconTileLight}>
+              <CardPatternBackdrop />
+              <Ionicons name="alarm-outline" size={20} color="#0F172A" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardMainTitle}>Times & reminders</Text>
+              <Text style={styles.cardSub}>
+                {remindersEnabled
+                  ? `${reminders.length} ${reminders.length === 1 ? 'time' : 'times'} set`
+                  : 'Off for this habit'}
+              </Text>
+            </View>
+            <Switch
+              value={remindersEnabled}
+              onValueChange={onToggleReminders}
+              trackColor={{ false: '#CBD5E1', true: accentPrimary }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
+
+          {remindersEnabled && (
+            <>
+              <View style={styles.customRemTopRow}>
+                <Text style={styles.customRemLabel}>{`Custom Reminders (${reminders.length})`}</Text>
+                <Pressable onPress={onCreateNewReminder} style={styles.createNewBtn} hitSlop={8}>
+                  <Text style={styles.createNewTxt}>Create new</Text>
+                  <Ionicons name="notifications-outline" size={16} color="#475569" />
+                </Pressable>
+              </View>
+
+              <View style={styles.remList}>
+                {reminders.map((rem) => {
+                  const startStr = formatReminderClock(rem.startHour12, rem.startMinute, rem.startAmPm);
+                  const endStr = formatReminderClock(rem.endHour12, rem.endMinute, rem.endAmPm);
+                  const rangeLabel = rem.durationMinutes > 0 ? `${startStr} – ${endStr}` : startStr;
+                  const durStr = rem.durationMinutes > 0 ? `${rem.durationMinutes} min` : 'At cue';
+                  const alertLabel =
+                    rem.alert === 'notification'
+                      ? 'Notification'
+                      : rem.alert === 'alarm'
+                        ? 'Alarm'
+                        : rem.alert === 'silent'
+                          ? 'Silent'
+                          : 'No alert';
+
+                  return (
+                    <Pressable
+                      key={rem.id}
+                      onPress={() => onEditReminder(rem.id)}
+                      style={styles.remRowCard}
+                    >
+                      <CardPatternBackdrop />
+                      <View style={styles.remBellCircle}>
+                        <Ionicons name="notifications-outline" size={17} color="#0F172A" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.remTimeTitle}>{rangeLabel}</Text>
+                        <Text style={styles.remMetaSub} numberOfLines={1}>
+                          {`${rem.contextLabel || 'Scheduled'} · ${durStr} · ${alertLabel}`}
+                        </Text>
+                      </View>
+                      <Pressable
+                        onPress={() => onDeleteReminder(rem.id)}
+                        hitSlop={8}
+                        style={styles.trashSquare}
+                      >
+                        <Ionicons name="trash-outline" size={17} color="#EF4444" />
+                      </Pressable>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          )}
+        </View>
+
+        <View style={styles.secGap}>
+          <SectionEyebrow num="03" label="START DATE" />
+        </View>
+
+        <Pressable onPress={onOpenStartDate} style={styles.actionRowCard}>
+          <View style={styles.iconTileLight}>
+            <CardPatternBackdrop />
+            <Ionicons name="calendar-clear-outline" size={20} color="#0F172A" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.cardMainTitle}>{startLabel}</Text>
+            <Text style={styles.cardSub}>Starts</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+        </Pressable>
+
+        <View style={styles.secGap}>
+          <View style={styles.optionalRow}>
+            <SectionEyebrow num="04" label="DEADLINE" />
+            <Text style={styles.optionalTxt}>optional</Text>
+          </View>
+        </View>
+
+        <Pressable
+          onPress={() => (endDateEnabled ? onOpenEndDate() : onToggleEndDate(true))}
+          style={styles.actionRowCard}
+        >
+          <View style={styles.iconTileLight}>
+            <CardPatternBackdrop />
+            <Ionicons name="flag-outline" size={20} color="#0F172A" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.cardMainTitle}>
+              {endDateEnabled && endDate ? format(endDate, 'MMM d, yyyy') : 'Set an end date'}
+            </Text>
+            <Text style={styles.cardSub} numberOfLines={1}>
+              {endDateEnabled && endDate ? 'Tap to change end date' : 'Useful for challenges or short sprints'}
+            </Text>
+          </View>
+          <Switch
+            value={endDateEnabled}
+            onValueChange={onToggleEndDate}
+            trackColor={{ false: '#475569', true: accentPrimary }}
+            thumbColor="#FFFFFF"
+          />
+        </Pressable>
       </View>
-    </View>
-  )
+    );
+  }
 );
+
+/* -------------------------------------------------------------------------- */
+/* Step 4: Final Touches / Review (Screenshot 7)                              */
+/* -------------------------------------------------------------------------- */
 
 interface ReviewProps {
   title: string;
   description: string;
-  icon: string;
+  selectedIcon: string;
+  habitColor: string;
   category: WizardCategoryOption | undefined;
   measureType: HabitMeasureType;
   targetValue: number;
   unit: string;
   frequencyType: FrequencyType;
   frequencyDays: number[];
-  timeOfDay: TimeOfDay;
+  challengeWho: 'Just me' | 'Friends & Family' | null;
   accentPrimary: string;
-  accentTint: string;
-  onJumpToStep: (step: WizardStepKey) => void;
+  onSelectIcon: (icon: string) => void;
+  onOpenMoreIcons: () => void;
+  onSelectColor: (hex: string) => void;
+  onOpenCustomColor: () => void;
+  onToggleChallenge: (v: boolean) => void;
 }
 
-/**
- * Step 4: Final Review Summary Card before persistence.
- */
 export const CreateHabitReviewStep: React.FC<ReviewProps> = React.memo(
   ({
     title,
     description,
-    icon,
+    selectedIcon,
+    habitColor,
     category,
     measureType,
     targetValue,
     unit,
     frequencyType,
     frequencyDays,
-    timeOfDay,
+    challengeWho,
     accentPrimary,
-    accentTint,
-    onJumpToStep,
+    onSelectIcon,
+    onOpenMoreIcons,
+    onSelectColor,
+    onOpenCustomColor,
+    onToggleChallenge,
   }) => {
-    const goalText =
+    const { width: windowWidth } = useWindowDimensions();
+    const iconTileSize = Math.max(44, Math.floor((windowWidth - 36 - 50) / 6));
+
+    const goalShort =
       measureType === 'duration'
-        ? `${formatMinutesCompact(targetValue)} per session`
+        ? formatMinutesCompact(targetValue)
         : measureType === 'yes_no'
-          ? 'Complete daily check-in'
+          ? 'mark daily'
           : measureType === 'quit'
-            ? 'Zero slips target'
+            ? 'stay clean'
             : `${targetValue} ${unit}`;
 
-    const freqText =
+    const freqShort =
       frequencyType === 'every_day'
-        ? 'Every day'
+        ? 'daily'
         : frequencyType === 'weekdays'
-          ? 'Weekdays (Mon–Fri)'
+          ? 'weekdays'
           : frequencyType === 'weekends'
-            ? 'Weekends (Sat–Sun)'
-            : `${frequencyDays.length} days / week`;
+            ? 'weekends'
+            : `${frequencyDays.length}d/wk`;
 
     return (
       <View style={styles.wrap}>
-        <SectionEyebrow num="01" label="PREVIEW" />
+        {/* Colored Live Preview Hero Card */}
+        <View style={[styles.heroCard, { backgroundColor: habitColor }]}>
+          <View style={styles.heroCatBadge}>
+            <Ionicons name={(category?.icon || 'heart-outline') as any} size={13} color="#FFFFFF" />
+            <Text style={styles.heroCatTxt}>{category?.name || 'Health'}</Text>
+          </View>
 
-        <View style={styles.previewCard}>
-          <CardPatternBackdrop />
-          <View style={styles.previewTop}>
-            <View style={[styles.previewIcon, { backgroundColor: accentTint }]}>
-              <Ionicons name={icon as any} size={24} color={accentPrimary} />
+          <View style={styles.heroMiddleRow}>
+            <View style={styles.heroIconBox}>
+              <Ionicons name={selectedIcon as any} size={24} color="#FFFFFF" style={styles.iconCenter24} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.previewTitle}>{title || 'Untitled Habit'}</Text>
-              {!!description && <Text style={styles.previewDesc}>{description}</Text>}
+              <Text style={styles.heroTitle}>{title || 'Morning Water'}</Text>
+              <Text style={styles.heroMeta} numberOfLines={1}>
+                {`◎ ${goalShort}  |  ↻ ${freqShort}  |  ◇ manual`}
+              </Text>
             </View>
           </View>
 
-          {category && (
-            <View style={[styles.previewCatPill, { backgroundColor: category.bgTint }]}>
-              <Ionicons name={category.icon as any} size={14} color={category.color} />
-              <Text style={[styles.previewCatTxt, { color: category.color }]}>{category.name}</Text>
-            </View>
+          {!!description && (
+            <Text style={styles.heroDesc} numberOfLines={2}>
+              {description}
+            </Text>
           )}
         </View>
 
-        <View style={styles.sectionGap}>
-          <SectionEyebrow num="02" label="DETAILS" />
+        {/* 01 ICON */}
+        <View style={styles.secGap}>
+          <SectionEyebrow num="01" label="ICON" />
         </View>
 
-        <View style={styles.summaryList}>
-          <Pressable onPress={() => onJumpToStep('measure')} style={styles.summaryRow}>
-            <Text style={styles.summaryKey}>Target</Text>
-            <View style={styles.summaryRight}>
-              <Text style={styles.summaryVal}>{goalText}</Text>
-              <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
-            </View>
+        <View style={styles.iconGrid}>
+          {REVIEW_QUICK_ICONS.map((ic) => {
+            const active = selectedIcon === ic;
+            return (
+              <Pressable
+                key={ic}
+                onPress={() => onSelectIcon(ic)}
+                style={[
+                  styles.iconCell,
+                  { width: iconTileSize, height: iconTileSize },
+                  active && {
+                    backgroundColor: `${habitColor}24`,
+                    borderColor: `${habitColor}66`,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={ic as any}
+                  size={21}
+                  color={active ? habitColor : '#0F172A'}
+                  style={styles.iconCenter21}
+                />
+              </Pressable>
+            );
+          })}
+          <Pressable
+            onPress={onOpenMoreIcons}
+            style={[styles.iconCell, { width: iconTileSize, height: iconTileSize }]}
+          >
+            <Ionicons name="ellipsis-horizontal" size={20} color="#0F172A" style={styles.iconCenter21} />
           </Pressable>
-          <Pressable onPress={() => onJumpToStep('schedule')} style={styles.summaryRow}>
-            <Text style={styles.summaryKey}>Schedule</Text>
-            <View style={styles.summaryRight}>
-              <Text style={styles.summaryVal}>{`${freqText} · ${timeOfDay}`}</Text>
-              <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
+        </View>
+
+        {/* 02 COLOR */}
+        <View style={styles.secGap}>
+          <SectionEyebrow num="02" label="COLOR" />
+        </View>
+
+        <View style={styles.swatchRow}>
+          {REVIEW_COLOR_SWATCHES.map((hex) => {
+            const active = habitColor.toUpperCase() === hex.toUpperCase();
+            return (
+              <Pressable
+                key={hex}
+                onPress={() => onSelectColor(hex)}
+                style={[styles.swatchDot, { backgroundColor: hex }]}
+              >
+                {active && <View style={styles.swatchInnerMark} />}
+              </Pressable>
+            );
+          })}
+
+          <Pressable onPress={onOpenCustomColor} style={styles.eyedropperBtn}>
+            <CardPatternBackdrop />
+            <Ionicons name="color-wand-outline" size={18} color="#0F172A" />
+          </Pressable>
+        </View>
+
+        {/* GROUP CHALLENGE */}
+        <View style={styles.secGap}>
+          <View style={styles.optionalRow}>
+            <SectionEyebrow num="·" label="GROUP CHALLENGE" />
+            <Text style={styles.optionalTxt}>optional</Text>
+          </View>
+        </View>
+
+        <View style={styles.actionRowCard}>
+          <View style={styles.iconTileLight}>
+            <CardPatternBackdrop />
+            <Ionicons name="trophy-outline" size={20} color="#0F172A" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.cardMainTitle}>
+              {challengeWho ? `Challenge · ${challengeWho}` : 'Start a challenge'}
+            </Text>
+            <Text style={styles.cardSub} numberOfLines={1}>
+              {challengeWho
+                ? 'Active personal/group goal attached'
+                : 'On your own, or with family or friends'}
+            </Text>
+          </View>
+          <Switch
+            value={Boolean(challengeWho)}
+            onValueChange={onToggleChallenge}
+            trackColor={{ false: '#475569', true: accentPrimary }}
+            thumbColor="#FFFFFF"
+          />
+        </View>
+      </View>
+    );
+  }
+);
+
+/* -------------------------------------------------------------------------- */
+/* Success Celebration Screen ("Let's do this!", Screenshot 8)                */
+/* -------------------------------------------------------------------------- */
+
+const CONFETTI_DOTS = [
+  { x: -58, y: -32, color: '#EF4444', size: 6 },
+  { x: 56, y: -38, color: '#3B82F6', size: 6 },
+  { x: -66, y: 18, color: '#10B981', size: 5 },
+  { x: 64, y: 22, color: '#F59E0B', size: 6 },
+  { x: -34, y: -62, color: '#8B5CF6', size: 5 },
+  { x: 32, y: -64, color: '#EC4899', size: 5 },
+  { x: 0, y: 66, color: '#14B8A6', size: 6 },
+  { x: -46, y: 52, color: '#F97316', size: 5 },
+  { x: 46, y: 54, color: '#6366F1', size: 5 },
+];
+
+export const HabitCreatedSuccessView: React.FC<{
+  title: string;
+  habitColor: string;
+  accentSoft: string;
+  accentPrimary: string;
+  frequencyText: string;
+  firstReminderText: string | null;
+  startText: string;
+  topInset: number;
+  bottomInset: number;
+  onDismiss: () => void;
+}> = React.memo(
+  ({
+    title,
+    habitColor,
+    accentSoft,
+    accentPrimary,
+    frequencyText,
+    firstReminderText,
+    startText,
+    topInset,
+    bottomInset,
+    onDismiss,
+  }) => {
+    const scaleSv = useSharedValue(0.4);
+    const opacitySv = useSharedValue(0);
+
+    useEffect(() => {
+      opacitySv.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
+      scaleSv.value = withSpring(1, { damping: 14, stiffness: 220, mass: 0.7 });
+    }, [scaleSv, opacitySv]);
+
+    const emblemStyle = useAnimatedStyle(() => ({
+      opacity: opacitySv.value,
+      transform: [{ scale: scaleSv.value }],
+    }));
+
+    const nudgeLine = firstReminderText
+      ? ` We'll nudge you at ${firstReminderText}.`
+      : '';
+
+    return (
+      <View style={[styles.successRoot, { paddingTop: Math.max(topInset, 16) + 8 }]}>
+        <View style={styles.successTopBar}>
+          <View />
+          <Pressable onPress={onDismiss} style={styles.successCloseBtn} hitSlop={10}>
+            <Ionicons name="close" size={20} color="#64748B" />
+          </Pressable>
+        </View>
+
+        <View style={styles.successCenter}>
+          <Animated.View style={[styles.emblemWrap, emblemStyle]}>
+            {CONFETTI_DOTS.map((d, idx) => (
+              <View
+                key={idx}
+                style={[
+                  styles.confettiDot,
+                  {
+                    width: d.size,
+                    height: d.size,
+                    borderRadius: d.size / 2,
+                    backgroundColor: d.color,
+                    transform: [{ translateX: d.x }, { translateY: d.y }],
+                  },
+                ]}
+              />
+            ))}
+            <View style={[styles.haloOuter, { borderColor: `${habitColor}40` }]}>
+              <View style={[styles.haloInner, { backgroundColor: `${habitColor}22` }]}>
+                <View style={[styles.checkCircle, { backgroundColor: habitColor }]}>
+                  <Ionicons name="checkmark" size={38} color="#FFFFFF" />
+                </View>
+              </View>
             </View>
+          </Animated.View>
+
+          <Text style={styles.successTitle}>Let's do this!</Text>
+          <Text style={styles.successBody}>
+            {`${title} is set for ${frequencyText}.${nudgeLine} Your first check-in is ${startText} — make it count.`}
+          </Text>
+        </View>
+
+        <View style={{ paddingBottom: Math.max(bottomInset, 16) + 8 }}>
+          <Pressable
+            onPress={onDismiss}
+            style={({ pressed }) => [
+              styles.letsGoBtn,
+              { backgroundColor: accentSoft || accentPrimary },
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Text style={styles.letsGoTxt}>Let's go</Text>
           </Pressable>
         </View>
       </View>
@@ -281,118 +548,237 @@ export const CreateHabitReviewStep: React.FC<ReviewProps> = React.memo(
 
 const styles = StyleSheet.create({
   wrap: { paddingTop: 18 },
-  freqList: { gap: 10 },
-  freqCard: {
+  secGap: { marginTop: 22 },
+  optionalRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#E5E8F0',
-    padding: 15,
   },
-  freqTitle: { fontSize: 15, fontWeight: '700', color: '#0F172A' },
-  freqSub: { fontSize: 12.5, color: '#64748B', marginTop: 2 },
-  daysCard: {
-    marginTop: 12,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+  optionalTxt: { fontSize: 12.5, color: '#64748B', marginBottom: 12 },
+  freqBannerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#E5E8F0',
     padding: 14,
   },
-  daysLabel: { fontSize: 13, fontWeight: '600', color: '#475569', marginBottom: 10 },
-  daysRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  dayCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
+  iconTileSquare: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dayTxt: { fontSize: 13.5, fontWeight: '700', color: '#475569' },
-  sectionGap: { marginTop: 22 },
-  timeGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  timePill: {
-    width: '48.4%',
-    flexDirection: 'row',
+  iconTileLight: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#E5E8F0',
-    paddingHorizontal: 14,
-    paddingVertical: 13,
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
-  timeTxt: { fontSize: 14, fontWeight: '600', color: '#0F172A' },
-  reminderCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#E5E8F0',
-    padding: 15,
-  },
-  timeBadge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
-  timeBadgeTxt: { fontSize: 12.5, fontWeight: '700' },
-  previewCard: {
+  cardMainTitle: { fontSize: 15.5, fontWeight: '700', color: '#0F172A' },
+  cardSub: { fontSize: 12.5, color: '#64748B', marginTop: 2 },
+  changeBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
+  changeBtnTxt: { fontSize: 13, fontWeight: '700' },
+  reminderShell: {
     backgroundColor: '#FFFFFF',
     borderRadius: 22,
     borderWidth: 1,
     borderColor: '#E5E8F0',
-    padding: 18,
+    padding: 14,
+  },
+  reminderHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  customRemTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 16,
+    marginBottom: 10,
+  },
+  customRemLabel: { fontSize: 14, fontWeight: '600', color: '#0F172A' },
+  createNewBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  createNewTxt: { fontSize: 13.5, fontWeight: '600', color: '#475569' },
+  remList: { gap: 10 },
+  remRowCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#F3F4F8',
+    borderRadius: 16,
+    padding: 12,
     overflow: 'hidden',
   },
-  previewTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  previewIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 16,
+  remBellCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  previewTitle: { fontSize: 17.5, fontWeight: '800', color: '#0F172A' },
-  previewDesc: { fontSize: 13.5, color: '#64748B', marginTop: 3 },
-  previewCatPill: {
-    alignSelf: 'flex-start',
+  remTimeTitle: { fontSize: 14.5, fontWeight: '700', color: '#0F172A' },
+  remMetaSub: { fontSize: 12, color: '#64748B', marginTop: 1 },
+  trashSquare: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionRowCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    marginTop: 14,
-  },
-  previewCatTxt: { fontSize: 12.5, fontWeight: '700' },
-  summaryList: {
+    gap: 12,
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     borderWidth: 1,
     borderColor: '#E5E8F0',
-    overflow: 'hidden',
+    padding: 14,
   },
-  summaryRow: {
+  heroCard: {
+    borderRadius: 22,
+    padding: 18,
+  },
+  heroCatBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    marginBottom: 14,
+  },
+  heroCatTxt: { fontSize: 12.5, fontWeight: '700', color: '#FFFFFF' },
+  heroMiddleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heroIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroTitle: { fontSize: 18, fontWeight: '800', color: '#FFFFFF' },
+  heroMeta: { fontSize: 13, fontWeight: '500', color: 'rgba(255,255,255,0.9)', marginTop: 2 },
+  heroDesc: { fontSize: 13.5, color: 'rgba(15, 23, 42, 0.72)', marginTop: 14, fontWeight: '500' },
+  iconGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  iconCell: {
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconCenter21: {
+    textAlign: 'center',
+    textAlignVertical: 'center',
+    includeFontPadding: false,
+    lineHeight: 22,
+  },
+  iconCenter24: {
+    textAlign: 'center',
+    textAlignVertical: 'center',
+    includeFontPadding: false,
+    lineHeight: 25,
+  },
+  swatchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
   },
-  summaryKey: { fontSize: 14.5, fontWeight: '600', color: '#64748B' },
-  summaryRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  summaryVal: { fontSize: 14.5, fontWeight: '700', color: '#0F172A', textTransform: 'capitalize' },
+  swatchDot: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swatchInnerMark: {
+    width: 14,
+    height: 14,
+    borderRadius: 5,
+    backgroundColor: '#FFFFFF',
+  },
+  eyedropperBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  successRoot: {
+    flex: 1,
+    backgroundColor: '#F9FAFB',
+    paddingHorizontal: 22,
+    justifyContent: 'space-between',
+  },
+  successTopBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  successCloseBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#E5E7EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  successCenter: { alignItems: 'center', paddingHorizontal: 14 },
+  emblemWrap: {
+    width: 150,
+    height: 150,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 24,
+  },
+  confettiDot: { position: 'absolute' },
+  haloOuter: {
+    width: 108,
+    height: 108,
+    borderRadius: 54,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  haloInner: {
+    width: 92,
+    height: 92,
+    borderRadius: 46,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  successTitle: { fontSize: 22, fontWeight: '800', color: '#0F172A', marginBottom: 10 },
+  successBody: {
+    fontSize: 15,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  letsGoBtn: {
+    height: 54,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  letsGoTxt: { fontSize: 16, fontWeight: '700', color: '#FFFFFF' },
 });

@@ -1,33 +1,59 @@
 import { useState, useMemo, useCallback, startTransition } from 'react';
 import { useRouter } from 'expo-router';
+import { format, isSameDay, startOfDay } from 'date-fns';
 import * as Haptics from 'expo-haptics';
 import { FrequencyType, TimeOfDay } from '../../../types/habit';
 import { useHabitStore } from '../stores/habitStore';
 import { useSettingsStore } from '../../settings/stores/settingsStore';
 import {
   DEFAULT_WIZARD_CATEGORIES,
+  formatReminderClock,
   GoalComparator,
   HABIT_MEASURE_TYPES,
   HabitMeasureType,
   HabitPresetItem,
+  HabitReminderConfig,
   matchBestHabitPreset,
+  REVIEW_COLOR_SWATCHES,
   WIZARD_STEPS,
   WizardCategoryOption,
   WizardStepKey,
 } from '../constants/habitCreationData';
 
 const COMPARATOR_CYCLE: GoalComparator[] = ['at_least', 'exact', 'at_most'];
-const REMINDER_PRESETS = ['8:00 AM', '12:30 PM', '6:00 PM', '9:00 PM'];
+
+const DEFAULT_REMINDER: HabitReminderConfig = {
+  id: 'rem_default',
+  startHour12: 7,
+  startMinute: 0,
+  startAmPm: 'AM',
+  endHour12: 7,
+  endMinute: 1,
+  endAmPm: 'AM',
+  trigger: 'fixed',
+  alert: 'notification',
+  durationMinutes: 1,
+  contextLabel: 'Upon waking',
+};
+
+export interface CreatedHabitSuccessSummary {
+  title: string;
+  accentColor: string;
+  frequencyText: string;
+  firstReminderText: string | null;
+  startText: string;
+}
 
 /**
  * Headless Wizard Hook: Full 4-Step Habit Creation Architecture
- * Manages Basics, Measure (smart presets + 8 types + circular duration dial),
- * Schedule, and Review steps cleanly with memoized selectors and 0-lag transitions.
+ * Manages Basics, Measure, Schedule (Frequency · Custom Reminders · Start/End Dates),
+ * Review (Icon · Color · Challenge), and Final Celebration cleanly at 60/120 FPS.
  */
 export function useCreateHabitWizard() {
   const router = useRouter();
   const createHabit = useHabitStore((s) => s.createHabit);
   const customCategories = useSettingsStore((s) => s.habitCategories);
+  const habitChallenges = useSettingsStore((s) => s.habitChallenges);
   const updateSetting = useSettingsStore((s) => s.updateSetting);
 
   // Navigation & Sheet State
@@ -36,6 +62,15 @@ export function useCreateHabitWizard() {
   const [allPresetsVisible, setAllPresetsVisible] = useState(false);
   const [measuredInVisible, setMeasuredInVisible] = useState(false);
   const [createCategoryVisible, setCreateCategoryVisible] = useState(false);
+
+  // Schedule & Review Modals
+  const [freqModalVisible, setFreqModalVisible] = useState(false);
+  const [pickTimeModalVisible, setPickTimeModalVisible] = useState(false);
+  const [editingReminderId, setEditingReminderId] = useState<string | null>(null);
+  const [pickDateTarget, setPickDateTarget] = useState<'start' | 'end' | null>(null);
+  const [whoModalVisible, setWhoModalVisible] = useState(false);
+  const [colorPickerVisible, setColorPickerVisible] = useState(false);
+  const [moreIconsVisible, setMoreIconsVisible] = useState(false);
 
   // Step 1: Basics
   const [title, setTitle] = useState('');
@@ -48,20 +83,26 @@ export function useCreateHabitWizard() {
   const [unit, setUnit] = useState<string>('glasses');
   const [comparator, setComparator] = useState<GoalComparator>('at_least');
   const [checklistSteps, setChecklistSteps] = useState<string[]>(['Step 1', 'Step 2', 'Step 3']);
-  const [selectedIcon, setSelectedIcon] = useState<string>('sparkles-outline');
+  const [selectedIcon, setSelectedIcon] = useState<string>('water-outline');
 
   // Step 3: Schedule
   const [frequencyType, setFrequencyType] = useState<FrequencyType>('every_day');
   const [frequencyDays, setFrequencyDays] = useState<number[]>([1, 2, 3, 4, 5, 6, 7]);
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('morning');
-  const [reminderEnabled, setReminderEnabled] = useState(true);
-  const [reminderTime, setReminderTime] = useState('8:00 AM');
+  const [remindersEnabled, setRemindersEnabled] = useState(true);
+  const [reminders, setReminders] = useState<HabitReminderConfig[]>([DEFAULT_REMINDER]);
+  const [startDate, setStartDate] = useState<Date>(() => startOfDay(new Date()));
+  const [endDateEnabled, setEndDateEnabled] = useState(false);
+  const [endDate, setEndDate] = useState<Date | null>(null);
+
+  // Step 4: Review & Celebration
+  const [habitColor, setHabitColor] = useState<string>(REVIEW_COLOR_SWATCHES[1]); // #00C896
+  const [challengeWho, setChallengeWho] = useState<'Just me' | 'Friends & Family' | null>(null);
+  const [createdSummary, setCreatedSummary] = useState<CreatedHabitSuccessSummary | null>(null);
 
   const categories = useMemo<WizardCategoryOption[]>(() => {
     const map = new Map<string, WizardCategoryOption>();
-    for (const cat of DEFAULT_WIZARD_CATEGORIES) {
-      map.set(cat.id, cat);
-    }
+    for (const cat of DEFAULT_WIZARD_CATEGORIES) map.set(cat.id, cat);
     for (const c of customCategories) {
       if (c.archived) continue;
       map.set(c.id, {
@@ -75,7 +116,7 @@ export function useCreateHabitWizard() {
     return Array.from(map.values());
   }, [customCategories]);
 
-  const bestMatch = useMemo<HabitPresetItem | null>(
+  const bestMatch = useMemo(
     () => matchBestHabitPreset(title, description),
     [title, description]
   );
@@ -88,6 +129,11 @@ export function useCreateHabitWizard() {
   const stepMeta = useMemo(
     () => WIZARD_STEPS.find((s) => s.key === step) || WIZARD_STEPS[0],
     [step]
+  );
+
+  const editingReminder = useMemo(
+    () => (editingReminderId ? reminders.find((r) => r.id === editingReminderId) || null : null),
+    [editingReminderId, reminders]
   );
 
   const canContinue = title.trim().length > 0;
@@ -113,6 +159,11 @@ export function useCreateHabitWizard() {
     }
   }, [step, measureMode, router]);
 
+  const handleFinishSuccess = useCallback(() => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.back();
+  }, [router]);
+
   const handleCreateHabit = useCallback(() => {
     const cleanTitle = title.trim();
     if (!cleanTitle) {
@@ -120,6 +171,7 @@ export function useCreateHabitWizard() {
       return;
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
     const resolvedUnit =
       measureType === 'duration'
         ? 'min'
@@ -144,7 +196,49 @@ export function useCreateHabitWizard() {
       targetCount: resolvedTarget,
       unit: resolvedUnit,
     });
-    router.back();
+
+    if (challengeWho) {
+      const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+      const nextChallenge = {
+        id: `chal_${Date.now()}`,
+        title: `${cleanTitle} Challenge`,
+        reason: description.trim() || 'Build daily consistency',
+        who: challengeWho,
+        habitIds: [],
+        lengthDays: 21,
+        completedDays: 0,
+        completedDates: [],
+        status: 'active' as const,
+        inviteCode: code,
+        createdAt: new Date().toISOString(),
+      };
+      updateSetting('habitChallenges', [nextChallenge, ...habitChallenges]);
+    }
+
+    const freqText =
+      frequencyType === 'every_day'
+        ? 'every day'
+        : frequencyType === 'weekdays'
+          ? 'weekdays'
+          : frequencyType === 'weekends'
+            ? 'weekends'
+            : `${frequencyDays.length} days a week`;
+
+    const firstRem = remindersEnabled && reminders.length > 0 ? reminders[0] : null;
+    const firstReminderText = firstRem
+      ? formatReminderClock(firstRem.startHour12, firstRem.startMinute, firstRem.startAmPm)
+      : null;
+
+    const today = startOfDay(new Date());
+    const startText = isSameDay(startDate, today) ? 'today' : `on ${format(startDate, 'MMM d')}`;
+
+    setCreatedSummary({
+      title: cleanTitle,
+      accentColor: habitColor,
+      frequencyText: freqText,
+      firstReminderText,
+      startText,
+    });
   }, [
     title,
     description,
@@ -157,8 +251,14 @@ export function useCreateHabitWizard() {
     checklistSteps,
     targetValue,
     unit,
+    challengeWho,
+    habitChallenges,
+    remindersEnabled,
+    reminders,
+    startDate,
+    habitColor,
     createHabit,
-    router,
+    updateSetting,
   ]);
 
   const handleContinue = useCallback(() => {
@@ -217,8 +317,7 @@ export function useCreateHabitWizard() {
   const handleSetDialMinutes = useCallback((mins: number) => {
     setTargetValue((prev) => {
       const hours = Math.floor(prev / 60) * 60;
-      const next = hours + mins;
-      return Math.max(1, Math.min(720, next));
+      return Math.max(1, Math.min(720, hours + mins));
     });
   }, []);
 
@@ -259,6 +358,82 @@ export function useCreateHabitWizard() {
     });
   }, []);
 
+  const handleOpenNewReminder = useCallback(() => {
+    void Haptics.selectionAsync();
+    setEditingReminderId(null);
+    setPickTimeModalVisible(true);
+  }, []);
+
+  const handleOpenEditReminder = useCallback((id: string) => {
+    void Haptics.selectionAsync();
+    setEditingReminderId(id);
+    setPickTimeModalVisible(true);
+  }, []);
+
+  const handleSaveReminder = useCallback(
+    (draft: Omit<HabitReminderConfig, 'id'>) => {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (editingReminderId) {
+        setReminders((prev) =>
+          prev.map((r) => (r.id === editingReminderId ? { ...draft, id: r.id } : r))
+        );
+      } else {
+        setReminders((prev) => [...prev, { ...draft, id: `rem_${Date.now()}` }]);
+      }
+      setRemindersEnabled(true);
+      setPickTimeModalVisible(false);
+      setEditingReminderId(null);
+    },
+    [editingReminderId]
+  );
+
+  const handleDeleteReminder = useCallback((id: string) => {
+    void Haptics.selectionAsync();
+    setReminders((prev) => prev.filter((r) => r.id !== id));
+  }, []);
+
+  const handleConfirmPickedDate = useCallback(
+    (picked: Date) => {
+      void Haptics.selectionAsync();
+      if (pickDateTarget === 'start') {
+        setStartDate(startOfDay(picked));
+      } else if (pickDateTarget === 'end') {
+        setEndDate(startOfDay(picked));
+        setEndDateEnabled(true);
+      }
+      setPickDateTarget(null);
+    },
+    [pickDateTarget]
+  );
+
+  const handleToggleEndDate = useCallback(
+    (nextVal: boolean) => {
+      void Haptics.selectionAsync();
+      if (nextVal) {
+        setEndDateEnabled(true);
+        if (!endDate) setPickDateTarget('end');
+      } else {
+        setEndDateEnabled(false);
+      }
+    },
+    [endDate]
+  );
+
+  const handleToggleChallengeSwitch = useCallback((nextVal: boolean) => {
+    void Haptics.selectionAsync();
+    if (nextVal) {
+      setWhoModalVisible(true);
+    } else {
+      setChallengeWho(null);
+    }
+  }, []);
+
+  const handleSelectChallengeWho = useCallback((who: 'Just me' | 'Friends & Family') => {
+    void Haptics.selectionAsync();
+    setChallengeWho(who);
+    setWhoModalVisible(false);
+  }, []);
+
   const handleAddChecklistStep = useCallback(() => {
     void Haptics.selectionAsync();
     setChecklistSteps((prev) => [...prev, `Step ${prev.length + 1}`]);
@@ -273,11 +448,6 @@ export function useCreateHabitWizard() {
     setChecklistSteps((prev) => (prev.length <= 1 ? prev : prev.filter((_, idx) => idx !== index)));
   }, []);
 
-  const handleCycleReminderTime = useCallback(() => {
-    void Haptics.selectionAsync();
-    setReminderTime((prev) => REMINDER_PRESETS[(REMINDER_PRESETS.indexOf(prev) + 1) % REMINDER_PRESETS.length]);
-  }, []);
-
   return {
     step,
     stepMeta,
@@ -289,6 +459,19 @@ export function useCreateHabitWizard() {
     setMeasuredInVisible,
     createCategoryVisible,
     setCreateCategoryVisible,
+    freqModalVisible,
+    setFreqModalVisible,
+    pickTimeModalVisible,
+    setPickTimeModalVisible,
+    editingReminder,
+    pickDateTarget,
+    setPickDateTarget,
+    whoModalVisible,
+    setWhoModalVisible,
+    colorPickerVisible,
+    setColorPickerVisible,
+    moreIconsVisible,
+    setMoreIconsVisible,
     title,
     setTitle,
     description,
@@ -305,21 +488,28 @@ export function useCreateHabitWizard() {
     comparator,
     checklistSteps,
     selectedIcon,
+    setSelectedIcon,
     bestMatch,
     frequencyType,
     frequencyDays,
     timeOfDay,
     setTimeOfDay,
-    reminderEnabled,
-    setReminderEnabled,
-    reminderTime,
-    setReminderTime,
-    handleCycleReminderTime,
+    remindersEnabled,
+    setRemindersEnabled,
+    reminders,
+    startDate,
+    endDateEnabled,
+    endDate,
+    habitColor,
+    setHabitColor,
+    challengeWho,
+    createdSummary,
     canContinue,
     handleSelectStep,
     handleBack,
     handleContinue,
     handleCreateHabit,
+    handleFinishSuccess,
     handleSelectMeasureType,
     handleSelectPreset,
     handleChangeDurationDelta,
@@ -328,6 +518,14 @@ export function useCreateHabitWizard() {
     handleQuickCreateCategory,
     handleSelectFrequency,
     handleToggleCustomDay,
+    handleOpenNewReminder,
+    handleOpenEditReminder,
+    handleSaveReminder,
+    handleDeleteReminder,
+    handleConfirmPickedDate,
+    handleToggleEndDate,
+    handleToggleChallengeSwitch,
+    handleSelectChallengeWho,
     handleAddChecklistStep,
     handleUpdateChecklistStep,
     handleRemoveChecklistStep,

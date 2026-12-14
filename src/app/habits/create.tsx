@@ -10,24 +10,33 @@ import { CreateHabitMeasureStep } from '../../components/habits/CreateHabitMeasu
 import {
   CreateHabitScheduleStep,
   CreateHabitReviewStep,
+  HabitCreatedSuccessView,
 } from '../../components/habits/CreateHabitScheduleReviewSteps';
-import { AllPresetsModal, MeasuredInModal } from '../../components/habits/CreateHabitModals';
+import { CreateHabitWizardSheets } from '../../components/habits/CreateHabitPickers';
 
 /**
  * Declarative Create Habit Wizard View Shell (< 150 lines)
- * Coordinates 4-step Basics · Measure · Schedule · Review creation flow backed by `useCreateHabitWizard`.
+ * Coordinates 4-step Basics · Measure · Schedule · Review flow and final celebration.
  */
 export default function CreateHabitScreen() {
   const insets = useSafeAreaInsets();
   const accent = ACCENT_PALETTES[useSettingsStore((s) => s.accentColor)];
   const w = useCreateHabitWizard();
+  const selectedCategory = useMemo(() => w.categories.find((c) => c.id === w.categoryId), [w.categories, w.categoryId]);
 
-  const selectedCategory = useMemo(
-    () => w.categories.find((c) => c.id === w.categoryId),
-    [w.categories, w.categoryId]
-  );
+  if (w.createdSummary) {
+    return (
+      <HabitCreatedSuccessView
+        title={w.createdSummary.title} habitColor={w.createdSummary.accentColor}
+        accentSoft={accent.soft} accentPrimary={accent.primary}
+        frequencyText={w.createdSummary.frequencyText} firstReminderText={w.createdSummary.firstReminderText}
+        startText={w.createdSummary.startText} topInset={insets.top} bottomInset={insets.bottom}
+        onDismiss={w.handleFinishSuccess}
+      />
+    );
+  }
 
-  const ctaLabel = w.step === 'review' ? 'Create habit' : 'Continue';
+  const ctaLabel = w.step === 'review' ? 'Create Habit' : 'Continue';
   const ctaDisabled = w.step === 'basics' && !w.canContinue;
 
   return (
@@ -38,19 +47,12 @@ export default function CreateHabitScreen() {
         onBack={w.handleBack} onSelectStep={w.handleSelectStep}
       />
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {w.step === 'basics' && (
           <CreateHabitBasicsStep
             title={w.title} description={w.description} categoryId={w.categoryId}
-            categories={w.categories} accentPrimary={accent.primary}
-            createCatVisible={w.createCategoryVisible}
-            onChangeTitle={w.setTitle} onChangeDescription={w.setDescription}
-            onSelectCategory={w.setCategoryId}
+            categories={w.categories} accentPrimary={accent.primary} createCatVisible={w.createCategoryVisible}
+            onChangeTitle={w.setTitle} onChangeDescription={w.setDescription} onSelectCategory={w.setCategoryId}
             onOpenCreateCat={() => w.setCreateCategoryVisible(true)}
             onCloseCreateCat={() => w.setCreateCategoryVisible(false)}
             onCreateCategory={w.handleQuickCreateCategory}
@@ -78,22 +80,26 @@ export default function CreateHabitScreen() {
         {w.step === 'schedule' && (
           <CreateHabitScheduleStep
             frequencyType={w.frequencyType} frequencyDays={w.frequencyDays}
-            timeOfDay={w.timeOfDay} reminderEnabled={w.reminderEnabled}
-            reminderTime={w.reminderTime} accentPrimary={accent.primary} accentTint={accent.tint}
-            onSelectFrequency={w.handleSelectFrequency} onToggleCustomDay={w.handleToggleCustomDay}
-            onSelectTimeOfDay={w.setTimeOfDay} onToggleReminder={w.setReminderEnabled}
-            onCycleReminderTime={w.handleCycleReminderTime}
+            remindersEnabled={w.remindersEnabled} reminders={w.reminders}
+            startDate={w.startDate} endDateEnabled={w.endDateEnabled} endDate={w.endDate}
+            accentPrimary={accent.primary} accentTint={accent.tint}
+            onOpenFreqModal={() => w.setFreqModalVisible(true)} onToggleReminders={w.setRemindersEnabled}
+            onCreateNewReminder={w.handleOpenNewReminder} onEditReminder={w.handleOpenEditReminder}
+            onDeleteReminder={w.handleDeleteReminder} onOpenStartDate={() => w.setPickDateTarget('start')}
+            onToggleEndDate={w.handleToggleEndDate} onOpenEndDate={() => w.setPickDateTarget('end')}
           />
         )}
 
         {w.step === 'review' && (
           <CreateHabitReviewStep
-            title={w.title} description={w.description} icon={w.selectedIcon}
-            category={selectedCategory} measureType={w.measureType}
-            targetValue={w.targetValue} unit={w.unit}
+            title={w.title} description={w.description} selectedIcon={w.selectedIcon}
+            habitColor={w.habitColor} category={selectedCategory}
+            measureType={w.measureType} targetValue={w.targetValue} unit={w.unit}
             frequencyType={w.frequencyType} frequencyDays={w.frequencyDays}
-            timeOfDay={w.timeOfDay} accentPrimary={accent.primary} accentTint={accent.tint}
-            onJumpToStep={w.handleSelectStep}
+            challengeWho={w.challengeWho} accentPrimary={accent.primary}
+            onSelectIcon={w.setSelectedIcon} onOpenMoreIcons={() => w.setMoreIconsVisible(true)}
+            onSelectColor={w.setHabitColor} onOpenCustomColor={() => w.setColorPickerVisible(true)}
+            onToggleChallenge={w.handleToggleChallengeSwitch}
           />
         )}
       </ScrollView>
@@ -102,29 +108,13 @@ export default function CreateHabitScreen() {
         <Pressable
           disabled={ctaDisabled}
           onPress={w.handleContinue}
-          style={({ pressed }) => [
-            styles.ctaBtn,
-            { backgroundColor: ctaDisabled ? accent.soft : accent.primary },
-            pressed && !ctaDisabled && styles.ctaPressed,
-          ]}
+          style={({ pressed }) => [styles.ctaBtn, { backgroundColor: ctaDisabled ? accent.soft : accent.primary }, pressed && !ctaDisabled && styles.ctaPressed]}
         >
           <Text style={styles.ctaTxt}>{ctaLabel}</Text>
         </Pressable>
       </View>
 
-      <AllPresetsModal
-        visible={w.allPresetsVisible}
-        onSelectPreset={w.handleSelectPreset}
-        onClose={() => w.setAllPresetsVisible(false)}
-      />
-      <MeasuredInModal
-        visible={w.measuredInVisible}
-        currentUnit={w.unit}
-        accentPrimary={accent.primary}
-        accentTint={accent.tint}
-        onSelectUnit={w.setUnit}
-        onClose={() => w.setMeasuredInVisible(false)}
-      />
+      <CreateHabitWizardSheets wizard={w} accentPrimary={accent.primary} accentTint={accent.tint} />
     </KeyboardAvoidingView>
   );
 }
@@ -133,13 +123,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F6F7FB' },
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: 18, paddingBottom: 32 },
-  footer: {
-    backgroundColor: '#FFFFFF',
-    borderTopWidth: 1,
-    borderTopColor: '#ECEFF6',
-    paddingHorizontal: 18,
-    paddingTop: 12,
-  },
+  footer: { backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#ECEFF6', paddingHorizontal: 18, paddingTop: 12 },
   ctaBtn: { height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   ctaPressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
   ctaTxt: { fontSize: 16, fontWeight: '700', color: '#FFFFFF' },
