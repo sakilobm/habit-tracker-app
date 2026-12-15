@@ -1,9 +1,15 @@
-import React, { useMemo, useRef, useCallback } from 'react';
+import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
+import Animated, {
+  useSharedValue,
+  useAnimatedProps,
+  withSpring,
+} from 'react-native-reanimated';
 import { usePanGesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../common/ThemedText';
 import {
   formatMinutesCompact,
@@ -11,10 +17,17 @@ import {
   QUICK_DURATION_PRESETS,
 } from '../../features/habits/constants/habitCreationData';
 
-const DIAL_SIZE = 228;
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const AnimatedLine = Animated.createAnimatedComponent(Line);
+
+const DIAL_SIZE = 248;
 const CENTER = DIAL_SIZE / 2;
-const ARC_R = 52;
+const ARC_R = 54;
+const ARC_STROKE = 30;
 const ARC_CIRC = 2 * Math.PI * ARC_R;
+const STEM_START_R = 39;
+const KNOB_R = 60;
+const CARDINAL_R = 88;
 
 interface DialProps {
   minutes: number;
@@ -37,9 +50,58 @@ const COMPARATOR_LABELS: Record<GoalComparator, string> = {
   greater_than: '>  Greater than',
 };
 
+const SPRING_CFG = { damping: 22, stiffness: 280, mass: 0.65 };
+
+/**
+ * Memoized static 60-tick outer ring so ticks never re-render while scrubbing.
+ */
+const StaticDialTicks: React.FC = React.memo(() => {
+  const ticks = useMemo(() => {
+    const items: { x1: number; y1: number; x2: number; y2: number; major: boolean }[] = [];
+    for (let i = 0; i < 60; i++) {
+      const angle = ((i * 6 - 90) * Math.PI) / 180;
+      const major = i % 5 === 0;
+      const outerR = 114;
+      const innerR = major ? 102 : 107;
+      items.push({
+        x1: CENTER + Math.cos(angle) * innerR,
+        y1: CENTER + Math.sin(angle) * innerR,
+        x2: CENTER + Math.cos(angle) * outerR,
+        y2: CENTER + Math.sin(angle) * outerR,
+        major,
+      });
+    }
+    return items;
+  }, []);
+
+  return (
+    <>
+      {ticks.map((t, idx) => (
+        <Line
+          key={idx}
+          x1={t.x1}
+          y1={t.y1}
+          x2={t.x2}
+          y2={t.y2}
+          stroke={t.major ? '#0F172A' : '#CBD5E1'}
+          strokeWidth={t.major ? 2.2 : 1.15}
+          strokeLinecap="round"
+        />
+      ))}
+    </>
+  );
+});
+
+function toDialMinutes(total: number): number {
+  if (total <= 0) return 0;
+  const mod = total % 60;
+  return mod === 0 ? 60 : mod;
+}
+
 /**
  * Interactive 60-Minute SVG Clock Dial + Quick Presets (Duration Target UI).
- * Uses precomputed static ticks and strokeDashoffset arc sweep for 60/120 FPS scrubbing.
+ * Scrubs 100% on the UI thread via Reanimated shared values + animated SVG props
+ * so dragging triggers zero full-screen parent React re-renders.
  */
 export const CreateHabitDurationDial: React.FC<DialProps> = React.memo(
   ({
@@ -54,52 +116,33 @@ export const CreateHabitDurationDial: React.FC<DialProps> = React.memo(
     onChangeDelta,
     onCycleComparator,
   }) => {
-    const lastMinuteRef = useRef<number>(-1);
+    const initialDial = toDialMinutes(minutes);
+    const dialMinSv = useSharedValue(initialDial);
+    const lastMinSv = useSharedValue(initialDial);
+    const isDraggingSv = useSharedValue(false);
 
-    const staticTicks = useMemo(() => {
-      const items: { x1: number; y1: number; x2: number; y2: number; major: boolean }[] = [];
-      for (let i = 0; i < 60; i++) {
-        const angle = ((i * 6 - 90) * Math.PI) / 180;
-        const major = i % 5 === 0;
-        const outerR = 104;
-        const innerR = major ? 93 : 98;
-        items.push({
-          x1: CENTER + Math.cos(angle) * innerR,
-          y1: CENTER + Math.sin(angle) * innerR,
-          x2: CENTER + Math.cos(angle) * outerR,
-          y2: CENTER + Math.sin(angle) * outerR,
-          major,
-        });
+    // Local display state updated only on snapped integer change during drag
+    const [displayMins, setDisplayMins] = useState(minutes);
+
+    // Keep dial & readout synced when parent updates minutes (e.g. presets / ±1 hr)
+    useEffect(() => {
+      setDisplayMins(minutes);
+      if (!isDraggingSv.value) {
+        const nextDial = toDialMinutes(minutes);
+        lastMinSv.value = nextDial;
+        dialMinSv.value = withSpring(nextDial, SPRING_CFG);
       }
-      return items;
+    }, [minutes, dialMinSv, lastMinSv, isDraggingSv]);
+
+    const handleLiveTick = useCallback((mins: number) => {
+      void Haptics.selectionAsync();
+      setDisplayMins(mins);
     }, []);
 
-    const dialMins = useMemo(() => {
-      if (minutes <= 0) return 0;
-      const mod = minutes % 60;
-      return mod === 0 ? 60 : mod;
-    }, [minutes]);
-
-    const ratio = dialMins / 60;
-    const dashOffset = ARC_CIRC * (1 - ratio);
-    const knobAngle = ((dialMins * 6 - 90) * Math.PI) / 180;
-    const knobX = CENTER + Math.cos(knobAngle) * 53;
-    const knobY = CENTER + Math.sin(knobAngle) * 53;
-    const stemStartX = CENTER + Math.cos(knobAngle) * 34;
-    const stemStartY = CENTER + Math.sin(knobAngle) * 34;
-
-    const handleAngleTouch = useCallback(
-      (x: number, y: number) => {
-        const dx = x - CENTER;
-        const dy = y - CENTER;
-        let deg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
-        if (deg < 0) deg += 360;
-        const mins = Math.max(1, Math.min(60, Math.round(deg / 6) || 60));
-        if (mins !== lastMinuteRef.current) {
-          lastMinuteRef.current = mins;
-          void Haptics.selectionAsync();
-          onSetDialMinutes(mins);
-        }
+    const handleCommit = useCallback(
+      (mins: number) => {
+        setDisplayMins(mins);
+        onSetDialMinutes(mins);
       },
       [onSetDialMinutes]
     );
@@ -108,12 +151,58 @@ export const CreateHabitDurationDial: React.FC<DialProps> = React.memo(
       minDistance: 0,
       onBegin: (e) => {
         'worklet';
-        scheduleOnRN(handleAngleTouch, e.x, e.y);
+        isDraggingSv.value = true;
+        const dx = e.x - CENTER;
+        const dy = e.y - CENTER;
+        let deg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+        if (deg < 0) deg += 360;
+        const mins = Math.max(1, Math.min(60, Math.round(deg / 6) || 60));
+        dialMinSv.value = mins;
+        if (mins !== lastMinSv.value) {
+          lastMinSv.value = mins;
+          scheduleOnRN(handleLiveTick, mins);
+        }
       },
       onUpdate: (e) => {
         'worklet';
-        scheduleOnRN(handleAngleTouch, e.x, e.y);
+        const dx = e.x - CENTER;
+        const dy = e.y - CENTER;
+        let deg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+        if (deg < 0) deg += 360;
+        const mins = Math.max(1, Math.min(60, Math.round(deg / 6) || 60));
+        dialMinSv.value = mins;
+        if (mins !== lastMinSv.value) {
+          lastMinSv.value = mins;
+          scheduleOnRN(handleLiveTick, mins);
+        }
       },
+      onFinalize: () => {
+        'worklet';
+        isDraggingSv.value = false;
+        scheduleOnRN(handleCommit, lastMinSv.value);
+      },
+    });
+
+    const animatedArcProps = useAnimatedProps(() => ({
+      strokeDashoffset: ARC_CIRC * (1 - dialMinSv.value / 60),
+    }));
+
+    const animatedStemProps = useAnimatedProps(() => {
+      const rad = ((dialMinSv.value * 6 - 90) * Math.PI) / 180;
+      return {
+        x1: CENTER + Math.cos(rad) * STEM_START_R,
+        y1: CENTER + Math.sin(rad) * STEM_START_R,
+        x2: CENTER + Math.cos(rad) * KNOB_R,
+        y2: CENTER + Math.sin(rad) * KNOB_R,
+      };
+    });
+
+    const animatedKnobProps = useAnimatedProps(() => {
+      const rad = ((dialMinSv.value * 6 - 90) * Math.PI) / 180;
+      return {
+        cx: CENTER + Math.cos(rad) * KNOB_R,
+        cy: CENTER + Math.sin(rad) * KNOB_R,
+      };
     });
 
     return (
@@ -121,88 +210,92 @@ export const CreateHabitDurationDial: React.FC<DialProps> = React.memo(
         <GestureDetector gesture={dialGesture}>
           <View style={styles.dialCard}>
             <Svg width={DIAL_SIZE} height={DIAL_SIZE}>
-              {staticTicks.map((t, idx) => (
-                <Line
-                  key={idx}
-                  x1={t.x1}
-                  y1={t.y1}
-                  x2={t.x2}
-                  y2={t.y2}
-                  stroke={t.major ? '#0F172A' : '#94A3B8'}
-                  strokeWidth={t.major ? 2.1 : 1.1}
-                  strokeLinecap="round"
-                />
-              ))}
+              <StaticDialTicks />
 
               {/* Subtle grey circular track */}
               <Circle
                 cx={CENTER}
                 cy={CENTER}
                 r={ARC_R}
-                stroke="#F1F5F9"
-                strokeWidth={28}
+                stroke="#F0F1F6"
+                strokeWidth={ARC_STROKE}
                 fill="none"
               />
 
-              {/* Active pastel sweep arc */}
-              <Circle
+              {/* Active pastel sweep arc (UI-thread animated) */}
+              <AnimatedCircle
                 cx={CENTER}
                 cy={CENTER}
                 r={ARC_R}
                 stroke={accentSoft}
-                strokeWidth={28}
+                strokeWidth={ARC_STROKE}
                 strokeDasharray={ARC_CIRC}
-                strokeDashoffset={dashOffset}
+                animatedProps={animatedArcProps}
                 transform={`rotate(-90 ${CENTER} ${CENTER})`}
                 fill="none"
               />
 
-              {/* Stem & Knob */}
-              <Line
-                x1={stemStartX}
-                y1={stemStartY}
-                x2={knobX}
-                y2={knobY}
+              {/* Radial stem & outer-edge knob (UI-thread animated) */}
+              <AnimatedLine
+                animatedProps={animatedStemProps}
                 stroke={accentPrimary}
-                strokeWidth={2.5}
+                strokeWidth={2.6}
                 strokeLinecap="round"
               />
-              <Circle cx={knobX} cy={knobY} r={5.5} fill={accentPrimary} />
+              <AnimatedCircle
+                animatedProps={animatedKnobProps}
+                r={7}
+                fill={accentPrimary}
+              />
             </Svg>
 
-            {/* Cardinal minute markers */}
+            {/* Mathematically centered cardinal minute markers */}
             <Text style={[styles.cardinal, styles.pos60]}>60</Text>
             <Text style={[styles.cardinal, styles.pos15]}>15</Text>
             <Text style={[styles.cardinal, styles.pos30]}>30</Text>
             <Text style={[styles.cardinal, styles.pos45]}>45</Text>
 
-            {/* Center elevated pill */}
+            {/* Center elevated hub */}
             <View style={styles.centerHub}>
-              <Text style={styles.centerDurationText}>{formatMinutesCompact(minutes)}</Text>
+              <Text style={styles.centerDurationText}>{formatMinutesCompact(displayMins)}</Text>
             </View>
           </View>
         </GestureDetector>
 
-        {/* -1 hr | >= At least | +1 hr controls */}
+        {/* -1 hr | ≥ At least ▾ | +1 hr controls */}
         <View style={styles.controlsRow}>
           <Pressable
-            disabled={minutes <= 60}
+            disabled={displayMins <= 60}
             onPress={() => onChangeDelta(-60)}
-            style={[styles.stepPill, minutes <= 60 && styles.stepPillDisabled]}
+            style={({ pressed }) => [
+              styles.stepPill,
+              displayMins <= 60 && styles.stepPillDisabled,
+              pressed && displayMins > 60 && styles.pillPressed,
+            ]}
           >
-            <Text style={[styles.stepTxt, minutes <= 60 && styles.stepTxtDisabled]}>-1 hr</Text>
+            <Text style={[styles.stepTxt, displayMins <= 60 && styles.stepTxtDisabled]}>-1 hr</Text>
           </Pressable>
 
           <Pressable
             onPress={onCycleComparator}
-            style={[styles.comparatorPill, { backgroundColor: accentTint }]}
+            style={({ pressed }) => [
+              styles.comparatorPill,
+              { backgroundColor: accentTint },
+              pressed && styles.pillPressed,
+            ]}
           >
             <Text style={[styles.comparatorTxt, { color: accentPrimary }]}>
-              {COMPARATOR_LABELS[comparator]}{showComparatorDropdown ? '  ▾' : ''}
+              {COMPARATOR_LABELS[comparator]}
             </Text>
+            {showComparatorDropdown && (
+              <Ionicons name="chevron-down" size={14} color={accentPrimary} style={styles.cmpChev} />
+            )}
           </Pressable>
 
-          <Pressable onPress={() => onChangeDelta(60)} style={styles.stepPill}>
+          <Pressable
+            onPress={() => onChangeDelta(60)}
+            style={({ pressed }) => [styles.stepPill, pressed && styles.pillPressed]}
+          >
             <Text style={styles.stepTxt}>+1 hr</Text>
           </Pressable>
         </View>
@@ -217,7 +310,7 @@ export const CreateHabitDurationDial: React.FC<DialProps> = React.memo(
 
         <View style={styles.presetsGrid}>
           {QUICK_DURATION_PRESETS.map((p) => {
-            const active = minutes === p.minutes;
+            const active = displayMins === p.minutes;
             return (
               <Pressable
                 key={p.label}
@@ -225,9 +318,10 @@ export const CreateHabitDurationDial: React.FC<DialProps> = React.memo(
                   void Haptics.selectionAsync();
                   onSelectTotalMinutes(p.minutes);
                 }}
-                style={[
+                style={({ pressed }) => [
                   styles.presetChip,
                   active && { backgroundColor: accentTint, borderColor: accentSoft },
+                  pressed && styles.pillPressed,
                 ]}
               >
                 <Text
@@ -258,52 +352,57 @@ const styles = StyleSheet.create({
     borderRadius: DIAL_SIZE / 2,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E5E8F0',
+    borderColor: '#ECEFF5',
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.05,
-    shadowRadius: 14,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.055,
+    shadowRadius: 16,
+    elevation: 3,
   },
   cardinal: {
     position: 'absolute',
+    width: 32,
+    height: 20,
+    lineHeight: 20,
+    textAlign: 'center',
     fontSize: 13.5,
     fontWeight: '700',
     color: '#0F172A',
   },
-  pos60: { top: 24, alignSelf: 'center' },
-  pos15: { right: 24, alignSelf: 'center' },
-  pos30: { bottom: 24, alignSelf: 'center' },
-  pos45: { left: 24, alignSelf: 'center' },
+  pos60: { left: CENTER - 16, top: CENTER - CARDINAL_R - 10 },
+  pos15: { left: CENTER + CARDINAL_R - 16, top: CENTER - 10 },
+  pos30: { left: CENTER - 16, top: CENTER + CARDINAL_R - 10 },
+  pos45: { left: CENTER - CARDINAL_R - 16, top: CENTER - 10 },
   centerHub: {
     position: 'absolute',
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#1E293B',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 4,
+    shadowRadius: 12,
+    elevation: 5,
   },
   centerDurationText: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '800',
     color: '#0F172A',
+    fontVariant: ['tabular-nums'],
   },
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    marginTop: 20,
-    marginBottom: 22,
+    marginTop: 22,
+    marginBottom: 24,
   },
   stepPill: {
     paddingHorizontal: 18,
@@ -311,11 +410,15 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E8EBF2',
   },
   stepPillDisabled: {
-    backgroundColor: '#F1F5F9',
-    borderColor: '#F1F5F9',
+    backgroundColor: '#ECEDF3',
+    borderColor: '#ECEDF3',
+  },
+  pillPressed: {
+    opacity: 0.82,
+    transform: [{ scale: 0.97 }],
   },
   stepTxt: {
     fontSize: 14,
@@ -326,6 +429,8 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
   },
   comparatorPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 20,
     paddingVertical: 11,
     borderRadius: 999,
@@ -333,6 +438,10 @@ const styles = StyleSheet.create({
   comparatorTxt: {
     fontSize: 14,
     fontWeight: '700',
+  },
+  cmpChev: {
+    marginLeft: 6,
+    marginTop: 1,
   },
   presetsHeader: {
     width: '100%',
@@ -373,7 +482,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: '#E8EBF2',
   },
   presetTxt: {
     fontSize: 14,
