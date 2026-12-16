@@ -30,6 +30,7 @@ function mapHabitRow(row: any, forceArchived?: boolean): Habit {
     startDate: row.start_date || undefined,
     endDate: row.end_date || undefined,
     remindersJson: row.reminders_json || undefined,
+    autoTrackJson: row.auto_track_json || undefined,
   };
 }
 
@@ -137,8 +138,8 @@ export const habitRepository = {
     db.runSync(
       `INSERT INTO habits (
          id, title, description, icon, category, time_of_day, frequency_type, frequency_days,
-         target_count, unit, created_at, archived, color, priority, comparator, start_date, end_date, reminders_json
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         target_count, unit, created_at, archived, color, priority, comparator, start_date, end_date, reminders_json, auto_track_json
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         habit.id,
         habit.title,
@@ -158,6 +159,7 @@ export const habitRepository = {
         habit.startDate || '',
         habit.endDate || '',
         habit.remindersJson || '[]',
+        habit.autoTrackJson || '',
       ]
     );
   },
@@ -206,7 +208,7 @@ export const habitRepository = {
       `UPDATE habits SET
          title = ?, description = ?, icon = ?, category = ?, time_of_day = ?,
          frequency_type = ?, frequency_days = ?, target_count = ?, unit = ?,
-         color = ?, priority = ?, comparator = ?, start_date = ?, end_date = ?, reminders_json = ?
+         color = ?, priority = ?, comparator = ?, start_date = ?, end_date = ?, reminders_json = ?, auto_track_json = ?
        WHERE id = ?`,
       [
         habit.title,
@@ -224,6 +226,7 @@ export const habitRepository = {
         habit.startDate || '',
         habit.endDate || '',
         habit.remindersJson || '[]',
+        habit.autoTrackJson || '',
         habit.id,
       ]
     );

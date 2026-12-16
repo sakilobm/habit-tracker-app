@@ -15,6 +15,18 @@ export type HabitPriority = 'urgent' | 'high' | 'medium' | 'low';
 
 export type HabitComparator = 'exact' | 'at_least' | 'at_most' | 'less_than' | 'greater_than';
 
+export type AutoTrackMode = 'off' | 'health' | 'usage' | 'place';
+
+export interface AutoTrackConfig {
+  mode: AutoTrackMode;
+  healthMetric?: 'exercise' | 'workout' | 'sleep';
+  appId?: string;
+  appName?: string;
+  placeName?: string;
+  radius?: 100 | 150 | 300 | 500;
+  useCurrentLocation?: boolean;
+}
+
 export interface Habit {
   id: string;
   title: string;
@@ -34,6 +46,7 @@ export interface Habit {
   startDate?: string;
   endDate?: string;
   remindersJson?: string;
+  autoTrackJson?: string;
 }
 
 export interface HabitLog {

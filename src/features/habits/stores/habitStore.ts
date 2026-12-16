@@ -29,6 +29,7 @@ export interface CreateHabitPayload {
   startDate?: string;
   endDate?: string;
   remindersJson?: string;
+  autoTrackJson?: string;
 }
 
 interface HabitStoreState {
@@ -191,6 +192,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
       startDate: payload.startDate,
       endDate: payload.endDate,
       remindersJson: payload.remindersJson,
+      autoTrackJson: payload.autoTrackJson,
     };
     habitRepository.insertHabit(newHabit);
     get().loadHabits();
@@ -229,6 +231,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
       startDate: payload.startDate !== undefined ? payload.startDate : existing?.startDate,
       endDate: payload.endDate !== undefined ? payload.endDate : existing?.endDate,
       remindersJson: payload.remindersJson !== undefined ? payload.remindersJson : existing?.remindersJson,
+      autoTrackJson: payload.autoTrackJson !== undefined ? payload.autoTrackJson : existing?.autoTrackJson,
     };
     habitRepository.updateHabit(updatedHabit);
     get().loadHabits();

@@ -29,8 +29,8 @@ export function seedInitialHabitsIfNeeded(): void {
       timeOfDay: 'morning',
       frequencyType: 'every_day',
       frequencyDays: [1, 2, 3, 4, 5, 6, 7],
-      targetCount: 1,
-      unit: 'time',
+      targetCount: 5,
+      unit: 'min',
       createdAt: new Date().toISOString(),
     });
   }

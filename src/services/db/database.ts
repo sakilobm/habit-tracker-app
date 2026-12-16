@@ -70,6 +70,7 @@ export async function initializeDatabase(): Promise<void> {
     ['start_date', "TEXT DEFAULT ''"],
     ['end_date', "TEXT DEFAULT ''"],
     ['reminders_json', "TEXT DEFAULT '[]'"],
+    ['auto_track_json', "TEXT DEFAULT ''"],
   ];
   for (const [col, def] of optionalCols) {
     if (!existingCols.has(col)) {
