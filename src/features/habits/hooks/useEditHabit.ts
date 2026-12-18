@@ -5,7 +5,15 @@ import { addDays, differenceInCalendarDays, format, isSameDay, parseISO, startOf
 import { useHabitStore } from '../stores/habitStore';
 import { ACCENT_PALETTES, useSettingsStore } from '../../settings/stores/settingsStore';
 import { habitRepository } from '../../../services/db/habitRepository';
-import { FrequencyType, Habit, HabitComparator, HabitPriority, TimeOfDay } from '../../../types/habit';
+import {
+  AutoTrackConfig,
+  AutoTrackMode,
+  FrequencyType,
+  Habit,
+  HabitComparator,
+  HabitPriority,
+  TimeOfDay,
+} from '../../../types/habit';
 import {
   DEFAULT_WIZARD_CATEGORIES,
   HabitReminderConfig,
@@ -27,7 +35,42 @@ const DEFAULT_REMINDER: HabitReminderConfig = {
   contextLabel: 'Upon waking',
 };
 
-export type AutoTrackMode = 'off' | 'health' | 'usage' | 'place';
+export type { AutoTrackMode };
+export type EditTaskType = 'duration' | 'count' | 'yes_no';
+
+function safeParseAutoTrack(jsonStr?: string): AutoTrackConfig {
+  if (!jsonStr) return { mode: 'off' };
+  try {
+    const parsed = JSON.parse(jsonStr);
+    if (parsed && typeof parsed === 'object' && parsed.mode) return parsed as AutoTrackConfig;
+    return { mode: 'off' };
+  } catch {
+    return { mode: 'off' };
+  }
+}
+
+function formatAutoTrackLabel(cfg: AutoTrackConfig): string {
+  if (cfg.mode === 'health') {
+    if (cfg.healthMetric === 'workout') return 'Workout';
+    if (cfg.healthMetric === 'sleep') return 'Sleep';
+    return 'Health';
+  }
+  if (cfg.mode === 'usage') return cfg.appName || 'App usage';
+  if (cfg.mode === 'place') {
+    const p = cfg.placeName?.trim() || 'Location';
+    return cfg.radius ? `${p} · ${cfg.radius}m` : p;
+  }
+  return 'Off';
+}
+
+const DURATION_UNITS = new Set(['min', 'mins', 'minute', 'minutes', 'hr', 'hrs', 'hour', 'hours']);
+
+function resolveTaskType(unit?: string): EditTaskType {
+  const u = (unit || '').trim().toLowerCase();
+  if (DURATION_UNITS.has(u)) return 'duration';
+  if (u === 'day' || u === 'days') return 'yes_no';
+  return 'count';
+}
 
 function safeParseDate(str: string | undefined, fallback: Date): Date {
   if (!str) return startOfDay(fallback);
@@ -84,7 +127,11 @@ export function useEditHabit(habitId: string) {
   const [targetValue, setTargetValue] = useState(() => habit?.targetCount ?? 5);
   const [unit, setUnit] = useState(() => habit?.unit ?? 'min');
   const [comparator, setComparator] = useState<HabitComparator>(() => habit?.comparator ?? 'at_least');
-  const [autoTrack, setAutoTrack] = useState<AutoTrackMode>('off');
+  const [autoTrackConfig, setAutoTrackConfig] = useState<AutoTrackConfig>(() =>
+    safeParseAutoTrack(habit?.autoTrackJson)
+  );
+  const autoTrack = autoTrackConfig.mode;
+  const autoTrackLabel = useMemo(() => formatAutoTrackLabel(autoTrackConfig), [autoTrackConfig]);
 
   const [frequencyType, setFrequencyType] = useState<FrequencyType>(
     () => habit?.frequencyType ?? 'every_day'
@@ -115,6 +162,7 @@ export function useEditHabit(habitId: string) {
   const [pickTimeModalVisible, setPickTimeModalVisible] = useState(false);
   const [createCategoryVisible, setCreateCategoryVisible] = useState(false);
   const [autoTrackModalVisible, setAutoTrackModalVisible] = useState(false);
+  const [taskTypeModalVisible, setTaskTypeModalVisible] = useState(false);
 
   const categories = useMemo<WizardCategoryOption[]>(() => {
     const byName = new Set(DEFAULT_WIZARD_CATEGORIES.map((c) => c.name.toLowerCase()));
@@ -135,7 +183,8 @@ export function useEditHabit(habitId: string) {
     [habitChallenges, habitId]
   );
 
-  const isDuration = (unit || '').trim().toLowerCase() === 'min';
+  const taskType: EditTaskType = resolveTaskType(unit);
+  const isDuration = taskType === 'duration';
 
   const startRelativeLabel = useMemo(() => {
     const today = startOfDay(new Date());
@@ -203,6 +252,7 @@ export function useEditHabit(habitId: string) {
       startDate: format(startDate, 'yyyy-MM-dd'),
       endDate: endDateEnabled && endDate ? format(endDate, 'yyyy-MM-dd') : '',
       remindersJson: remindersEnabled ? JSON.stringify(reminders) : '[]',
+      autoTrackJson: JSON.stringify(autoTrackConfig),
     });
     router.back();
   }, [
@@ -224,6 +274,7 @@ export function useEditHabit(habitId: string) {
     endDate,
     remindersEnabled,
     reminders,
+    autoTrackConfig,
     updateHabit,
     router,
   ]);
@@ -245,6 +296,21 @@ export function useEditHabit(habitId: string) {
   const handleStepCount = useCallback((delta: number) => {
     void Haptics.selectionAsync();
     setTargetValue((prev) => Math.max(1, prev + delta));
+  }, []);
+
+  const handleSelectTaskType = useCallback((nextType: EditTaskType) => {
+    void Haptics.selectionAsync();
+    if (nextType === 'duration') {
+      setUnit('min');
+      setTargetValue((prev) => (prev >= 5 ? prev : 5));
+    } else if (nextType === 'yes_no') {
+      setUnit('day');
+      setTargetValue(1);
+    } else {
+      setUnit((prev) => (resolveTaskType(prev) === 'count' ? prev : 'times'));
+      setTargetValue((prev) => Math.max(1, prev));
+    }
+    setTaskTypeModalVisible(false);
   }, []);
 
   const handleQuickCreateCategory = useCallback(
@@ -378,13 +444,16 @@ export function useEditHabit(habitId: string) {
     setSelectedIcon,
     habitColor,
     setHabitColor,
+    taskType,
     isDuration,
     targetValue,
     unit,
     comparator,
     setComparator,
     autoTrack,
-    setAutoTrack,
+    autoTrackConfig,
+    autoTrackLabel,
+    setAutoTrackConfig,
     frequencyType,
     frequencyDays,
     timeOfDay,
@@ -419,6 +488,8 @@ export function useEditHabit(habitId: string) {
     setCreateCategoryVisible,
     autoTrackModalVisible,
     setAutoTrackModalVisible,
+    taskTypeModalVisible,
+    setTaskTypeModalVisible,
 
     // Handlers
     handleBack,
@@ -426,6 +497,7 @@ export function useEditHabit(habitId: string) {
     handleSetDialMinutes,
     handleChangeDurationDelta,
     handleStepCount,
+    handleSelectTaskType,
     handleQuickCreateCategory,
     handleSelectFrequency,
     handleToggleCustomDay,

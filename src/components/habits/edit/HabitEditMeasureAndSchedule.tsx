@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, StyleSheet, Pressable, Switch, Modal } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,9 +11,9 @@ import {
   formatReminderClock,
   HabitReminderConfig,
 } from '../../../features/habits/constants/habitCreationData';
-import { AutoTrackMode } from '../../../features/habits/hooks/useEditHabit';
+import { AutoTrackMode, EditTaskType } from '../../../features/habits/hooks/useEditHabit';
 import { HabitChallengeItem } from '../../../features/settings/stores/settingsStore';
-import { HabitComparator } from '../../../types/habit';
+import { FrequencyType, HabitComparator } from '../../../types/habit';
 
 const AUTO_TRACK_LABELS: Record<AutoTrackMode, string> = {
   off: 'Off',
@@ -31,14 +31,14 @@ const COMPARE_LABELS: Record<HabitComparator, string> = {
 };
 
 /**
- * 04 DURATION / GOAL + Auto-track Card (Screenshot 2)
+ * 04 DURATION / TARGET + Auto-track Card (adaptive by task type)
  */
 export const HabitEditMeasureSection: React.FC<{
-  isDuration: boolean;
+  taskType: EditTaskType;
   targetValue: number;
   unit: string;
   comparator: HabitComparator;
-  autoTrack: AutoTrackMode;
+  autoTrackLabel: string;
   accentPrimary: string;
   accentSoft: string;
   accentTint: string;
@@ -47,13 +47,14 @@ export const HabitEditMeasureSection: React.FC<{
   onStepCount: (delta: number) => void;
   onOpenComparator: () => void;
   onOpenAutoTrack: () => void;
+  onOpenTaskType: () => void;
 }> = React.memo(
   ({
-    isDuration,
+    taskType,
     targetValue,
     unit,
     comparator,
-    autoTrack,
+    autoTrackLabel,
     accentPrimary,
     accentSoft,
     accentTint,
@@ -62,11 +63,18 @@ export const HabitEditMeasureSection: React.FC<{
     onStepCount,
     onOpenComparator,
     onOpenAutoTrack,
+    onOpenTaskType,
   }) => (
     <View style={styles.sectionBlock}>
-      <SectionEyebrow num="04" label={isDuration ? 'DURATION' : 'TARGET'} />
+      <SectionEyebrow
+        num="04"
+        label={taskType === 'duration' ? 'DURATION' : 'TARGET'}
+        rightText="Change type"
+        accentColor={accentPrimary}
+        onPressRight={onOpenTaskType}
+      />
 
-      {isDuration ? (
+      {taskType === 'duration' ? (
         <CreateHabitDurationDial
           minutes={targetValue}
           comparator={comparator}
@@ -79,6 +87,17 @@ export const HabitEditMeasureSection: React.FC<{
           onChangeDelta={onChangeDelta}
           onCycleComparator={onOpenComparator}
         />
+      ) : taskType === 'yes_no' ? (
+        <View style={styles.yesNoCard}>
+          <CardPatternBackdrop />
+          <View style={[styles.yesNoIconBox, { backgroundColor: accentTint }]}>
+            <Ionicons name="checkmark-circle-outline" size={24} color={accentPrimary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>Simple daily check-off</Text>
+            <Text style={styles.rowSub}>Tap once to mark this habit done each day</Text>
+          </View>
+        </View>
       ) : (
         <View style={styles.countCard}>
           <CardPatternBackdrop />
@@ -112,7 +131,7 @@ export const HabitEditMeasureSection: React.FC<{
           <Text style={styles.rowTitle}>Auto-track</Text>
           <Text style={styles.rowSub}>Log it from Health, app usage or a place</Text>
         </View>
-        <Text style={styles.trailingMuted}>{AUTO_TRACK_LABELS[autoTrack]}</Text>
+        <Text style={styles.trailingMuted} numberOfLines={1}>{autoTrackLabel}</Text>
       </Pressable>
     </View>
   )
@@ -122,6 +141,8 @@ export const HabitEditMeasureSection: React.FC<{
  * 05 FREQUENCY · 06 START DATE · 07 DEADLINE · 08 REMINDER · CHALLENGE (Screenshots 2 & 3)
  */
 export const HabitEditScheduleAndMetaSection: React.FC<{
+  frequencyType: FrequencyType;
+  frequencyDays: number[];
   frequencyMeta: { title: string; sub: string };
   startRelativeLabel: string;
   endDateEnabled: boolean;
@@ -131,7 +152,8 @@ export const HabitEditScheduleAndMetaSection: React.FC<{
   linkedChallenge: HabitChallengeItem | null;
   accentPrimary: string;
   accentTint: string;
-  onOpenFrequency: () => void;
+  onSelectFrequency: (f: FrequencyType) => void;
+  onToggleCustomDay: (isoDay: number) => void;
   onOpenStartDate: () => void;
   onToggleEndDate: (val: boolean) => void;
   onOpenEndDate: () => void;
@@ -142,6 +164,8 @@ export const HabitEditScheduleAndMetaSection: React.FC<{
   onOpenChallenge: () => void;
 }> = React.memo(
   ({
+    frequencyType,
+    frequencyDays,
     frequencyMeta,
     startRelativeLabel,
     endDateEnabled,
@@ -151,7 +175,8 @@ export const HabitEditScheduleAndMetaSection: React.FC<{
     linkedChallenge,
     accentPrimary,
     accentTint,
-    onOpenFrequency,
+    onSelectFrequency,
+    onToggleCustomDay,
     onOpenStartDate,
     onToggleEndDate,
     onOpenEndDate,
@@ -160,27 +185,211 @@ export const HabitEditScheduleAndMetaSection: React.FC<{
     onEditReminder,
     onDeleteReminder,
     onOpenChallenge,
-  }) => (
-    <View style={{ gap: 18 }}>
-      {/* 05 FREQUENCY */}
-      <View>
-        <SectionEyebrow num="05" label="FREQUENCY" />
-        <View style={[styles.freqCard, { backgroundColor: accentTint }]}>
-          <View style={[styles.iconBadge, { backgroundColor: `${accentPrimary}20` }]}>
-            <Ionicons name="calendar-outline" size={20} color={accentPrimary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.rowTitle}>{frequencyMeta.title}</Text>
-            <Text style={styles.rowSub}>{frequencyMeta.sub}</Text>
-          </View>
-          <Pressable
-            onPress={onOpenFrequency}
-            style={[styles.changePill, { backgroundColor: `${accentPrimary}1E` }]}
-          >
-            <Text style={[styles.changePillTxt, { color: accentPrimary }]}>Change</Text>
-          </Pressable>
+  }) => {
+    const [freqExpanded, setFreqExpanded] = useState(false);
+    const [timesPerWeek, setTimesPerWeek] = useState(() =>
+      Math.max(1, Math.min(7, frequencyDays.length || 3))
+    );
+    const [everyNDays, setEveryNDays] = useState(2);
+    const [monthDay, setMonthDay] = useState(1);
+    const [customMode, setCustomMode] = useState<'every_day' | 'weekdays' | 'specific' | 'x_per_week' | 'every_n' | 'monthly'>(
+      frequencyType === 'weekdays' ? 'weekdays' : frequencyType === 'custom' ? 'specific' : 'every_day'
+    );
+
+    const activeFreqTitle =
+      customMode === 'x_per_week'
+        ? `${timesPerWeek}× per week`
+        : customMode === 'every_n'
+          ? `Every ${everyNDays} days`
+          : customMode === 'monthly'
+            ? `Monthly · Day ${monthDay}`
+            : frequencyMeta.title;
+    const activeFreqSub =
+      customMode === 'x_per_week'
+        ? `Flexible choice (${timesPerWeek} days a week)`
+        : customMode === 'every_n'
+          ? `Repeats every ${everyNDays} days`
+          : customMode === 'monthly'
+            ? `Repeats on day ${monthDay} of each month`
+            : frequencyMeta.sub;
+
+    const freqOptions: {
+      id: typeof customMode;
+      title: string;
+      sub: string;
+      icon: keyof typeof Ionicons.glyphMap;
+      freq: FrequencyType;
+    }[] = [
+      { id: 'every_day', title: 'Every day', sub: 'Repeat 7 days a week', icon: 'calendar-outline', freq: 'every_day' },
+      { id: 'weekdays', title: 'Weekdays only', sub: 'Mon to Fri', icon: 'calendar-clear-outline', freq: 'weekdays' },
+      { id: 'specific', title: 'Specific days', sub: 'Pick weekdays manually', icon: 'calendar-number-outline', freq: 'custom' },
+      { id: 'x_per_week', title: 'X times per week', sub: 'Flexible day choice', icon: 'today-outline', freq: 'custom' },
+      { id: 'every_n', title: 'Every N days', sub: 'Repeat at custom interval', icon: 'code-outline', freq: 'custom' },
+      { id: 'monthly', title: 'Monthly', sub: 'Repeat on dates of the month', icon: 'calendar-outline', freq: 'custom' },
+    ];
+
+    const dayLabels = [
+      { n: 1, l: 'M' }, { n: 2, l: 'T' }, { n: 3, l: 'W' }, { n: 4, l: 'T' },
+      { n: 5, l: 'F' }, { n: 6, l: 'S' }, { n: 7, l: 'S' },
+    ];
+
+    return (
+      <View style={{ gap: 18 }}>
+        {/* 05 FREQUENCY (Expandable 6-Option Selector matching Screenshot 5) */}
+        <View>
+          <SectionEyebrow
+            num="05"
+            label="FREQUENCY"
+            rightText={freqExpanded ? 'Done' : undefined}
+            accentColor={accentPrimary}
+            onPressRight={freqExpanded ? () => setFreqExpanded(false) : undefined}
+          />
+          {!freqExpanded ? (
+            <View style={[styles.freqCard, { backgroundColor: accentTint }]}>
+              <View style={[styles.iconBadge, { backgroundColor: `${accentPrimary}20` }]}>
+                <Ionicons name="calendar-outline" size={20} color={accentPrimary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowTitle}>{activeFreqTitle}</Text>
+                <Text style={styles.rowSub}>{activeFreqSub}</Text>
+              </View>
+              <Pressable
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  setFreqExpanded(true);
+                }}
+                style={[styles.changePill, { backgroundColor: `${accentPrimary}1E` }]}
+              >
+                <Text style={[styles.changePillTxt, { color: accentPrimary }]}>Change</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={{ gap: 10 }}>
+              {freqOptions.map((opt) => {
+                const active = customMode === opt.id;
+                return (
+                  <View key={opt.id}>
+                    <Pressable
+                      onPress={() => {
+                        void Haptics.selectionAsync();
+                        setCustomMode(opt.id);
+                        onSelectFrequency(opt.freq);
+                      }}
+                      style={[
+                        styles.freqOptCard,
+                        active && { backgroundColor: accentTint, borderColor: `${accentPrimary}44` },
+                      ]}
+                    >
+                      {!active && <CardPatternBackdrop />}
+                      <View style={[styles.freqOptIcon, active && { backgroundColor: `${accentPrimary}22` }]}>
+                        <Ionicons name={opt.icon} size={19} color={active ? accentPrimary : '#334155'} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.rowTitle}>{opt.title}</Text>
+                        <Text style={styles.rowSub}>{opt.sub}</Text>
+                      </View>
+                      {active ? (
+                        <Ionicons name="checkmark-circle" size={24} color={accentPrimary} />
+                      ) : (
+                        <View style={styles.freqRadioOff} />
+                      )}
+                    </Pressable>
+                    {active && opt.id === 'specific' && (
+                      <View style={styles.daysPickRow}>
+                        {dayLabels.map((d) => {
+                          const on = frequencyDays.includes(d.n);
+                          return (
+                            <Pressable
+                              key={d.n}
+                              onPress={() => onToggleCustomDay(d.n)}
+                              style={[
+                                styles.dayPickCircle,
+                                on && { backgroundColor: accentPrimary, borderColor: accentPrimary },
+                              ]}
+                            >
+                              <Text style={[styles.dayPickTxt, on && { color: '#FFFFFF' }]}>{d.l}</Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    )}
+                    {active && opt.id === 'x_per_week' && (
+                      <View style={styles.inlineStepper}>
+                        <Pressable
+                          onPress={() => {
+                            void Haptics.selectionAsync();
+                            setTimesPerWeek((v) => Math.max(1, v - 1));
+                          }}
+                          style={styles.miniStepBtn}
+                        >
+                          <Ionicons name="remove" size={18} color="#0F172A" />
+                        </Pressable>
+                        <Text style={styles.inlineStepperTxt}>
+                          {timesPerWeek} {timesPerWeek === 1 ? 'time' : 'times'} / week
+                        </Text>
+                        <Pressable
+                          onPress={() => {
+                            void Haptics.selectionAsync();
+                            setTimesPerWeek((v) => Math.min(7, v + 1));
+                          }}
+                          style={styles.miniStepBtn}
+                        >
+                          <Ionicons name="add" size={18} color="#0F172A" />
+                        </Pressable>
+                      </View>
+                    )}
+                    {active && opt.id === 'every_n' && (
+                      <View style={styles.inlineStepper}>
+                        <Pressable
+                          onPress={() => {
+                            void Haptics.selectionAsync();
+                            setEveryNDays((v) => Math.max(2, v - 1));
+                          }}
+                          style={styles.miniStepBtn}
+                        >
+                          <Ionicons name="remove" size={18} color="#0F172A" />
+                        </Pressable>
+                        <Text style={styles.inlineStepperTxt}>Every {everyNDays} days</Text>
+                        <Pressable
+                          onPress={() => {
+                            void Haptics.selectionAsync();
+                            setEveryNDays((v) => Math.min(30, v + 1));
+                          }}
+                          style={styles.miniStepBtn}
+                        >
+                          <Ionicons name="add" size={18} color="#0F172A" />
+                        </Pressable>
+                      </View>
+                    )}
+                    {active && opt.id === 'monthly' && (
+                      <View style={styles.inlineStepper}>
+                        <Pressable
+                          onPress={() => {
+                            void Haptics.selectionAsync();
+                            setMonthDay((v) => Math.max(1, v - 1));
+                          }}
+                          style={styles.miniStepBtn}
+                        >
+                          <Ionicons name="remove" size={18} color="#0F172A" />
+                        </Pressable>
+                        <Text style={styles.inlineStepperTxt}>Day {monthDay} of each month</Text>
+                        <Pressable
+                          onPress={() => {
+                            void Haptics.selectionAsync();
+                            setMonthDay((v) => Math.min(31, v + 1));
+                          }}
+                          style={styles.miniStepBtn}
+                        >
+                          <Ionicons name="add" size={18} color="#0F172A" />
+                        </Pressable>
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          )}
         </View>
-      </View>
 
       {/* 06 START DATE */}
       <View>
@@ -306,26 +515,28 @@ export const HabitEditScheduleAndMetaSection: React.FC<{
           <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
         </Pressable>
       </View>
-    </View>
-  )
+      </View>
+    );
+  }
 );
 
+export { AutoTrackModal } from './HabitAutoTrackSheets';
+
 /**
- * Lightweight Auto-Track Source Selection Sheet
+ * Task Type Switcher Sheet (Duration / Count / Yes-No)
  */
-export const AutoTrackModal: React.FC<{
+export const TaskTypeModal: React.FC<{
   visible: boolean;
-  selected: AutoTrackMode;
+  selected: EditTaskType;
   accentColor: string;
-  onSelect: (m: AutoTrackMode) => void;
+  onSelect: (t: EditTaskType) => void;
   onClose: () => void;
 }> = React.memo(({ visible, selected, accentColor, onSelect, onClose }) => {
   if (!visible) return null;
-  const options: { id: AutoTrackMode; title: string; sub: string; icon: string }[] = [
-    { id: 'off', title: 'Manual tracking', sub: 'Check off habits manually each day', icon: 'hand-left-outline' },
-    { id: 'health', title: 'Health & Fitness', sub: 'Sync workouts, sleep or steps automatically', icon: 'heart-outline' },
-    { id: 'usage', title: 'App usage', sub: 'Track screen time and focus sessions', icon: 'phone-portrait-outline' },
-    { id: 'place', title: 'Location cue', sub: 'Complete automatically when arriving at a place', icon: 'location-outline' },
+  const options: { id: EditTaskType; title: string; sub: string; icon: string }[] = [
+    { id: 'duration', title: 'Duration', sub: 'Track time spent with the circular dial', icon: 'timer-outline' },
+    { id: 'count', title: 'Count / Number', sub: 'Reach a daily amount (glasses, pages, times)', icon: 'grid-outline' },
+    { id: 'yes_no', title: 'Yes / No', sub: 'Simple daily check-off', icon: 'checkmark-circle-outline' },
   ];
 
   return (
@@ -334,18 +545,14 @@ export const AutoTrackModal: React.FC<{
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={styles.sheet}>
           <View style={styles.handle} />
-          <Text style={styles.sheetHeading}>Auto-track</Text>
+          <Text style={styles.sheetHeading}>Task type</Text>
           <View style={{ gap: 10 }}>
             {options.map((opt) => {
               const active = opt.id === selected;
               return (
                 <Pressable
                   key={opt.id}
-                  onPress={() => {
-                    void Haptics.selectionAsync();
-                    onSelect(opt.id);
-                    onClose();
-                  }}
+                  onPress={() => onSelect(opt.id)}
                   style={[
                     styles.sheetRow,
                     active && { borderColor: accentColor, backgroundColor: `${accentColor}12` },
@@ -369,6 +576,24 @@ export const AutoTrackModal: React.FC<{
 
 const styles = StyleSheet.create({
   sectionBlock: { marginTop: 18 },
+  yesNoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#ECEFF5',
+  },
+  yesNoIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   countCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 22,
@@ -398,6 +623,7 @@ const styles = StyleSheet.create({
   countCmpTxt: { fontSize: 13.5, fontWeight: '700' },
   autoTrackCard: {
     marginTop: 14,
+    marginBottom: 18,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -415,6 +641,62 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 14,
   },
+  freqOptCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#ECEFF5',
+    padding: 14,
+    overflow: 'hidden',
+  },
+  freqOptIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: '#F1F2F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  freqRadioOff: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#ECEDF3',
+  },
+  daysPickRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10, paddingHorizontal: 4 },
+  dayPickCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayPickTxt: { fontSize: 13.5, fontWeight: '700', color: '#475569' },
+  inlineStepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F3F4F8',
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginTop: 8,
+  },
+  miniStepBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inlineStepperTxt: { fontSize: 14.5, fontWeight: '700', color: '#0F172A' },
   iconBadge: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   grayIconBadge: {
     width: 42,

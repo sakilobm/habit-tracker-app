@@ -5,21 +5,10 @@ import { useLocalSearchParams } from 'expo-router';
 import { Text } from '../../../components/common/ThemedText';
 import { useEditHabit } from '../../../features/habits/hooks/useEditHabit';
 import { useProgressiveMount } from '../../../hooks/useProgressiveMount';
-import {
-  HabitEditBasicSection,
-  HabitEditCategorySection,
-  HabitEditHeader,
-  HabitEditPrioritySection,
-} from '../../../components/habits/edit/HabitEditBasicAndCategory';
-import {
-  AutoTrackModal,
-  HabitEditMeasureSection,
-  HabitEditScheduleAndMetaSection,
-} from '../../../components/habits/edit/HabitEditMeasureAndSchedule';
+import { HabitEditBasicSection, HabitEditCategorySection, HabitEditHeader, HabitEditPrioritySection } from '../../../components/habits/edit/HabitEditBasicAndCategory';
+import { AutoTrackModal, HabitEditMeasureSection, HabitEditScheduleAndMetaSection, TaskTypeModal } from '../../../components/habits/edit/HabitEditMeasureAndSchedule';
 import { CategorizedIconModal, ComparatorModal } from '../../../components/habits/edit/HabitEditPickers';
-import {
-  FrequencyPickerModal, PickColorModal, PickDateModal, PickTimeModal,
-} from '../../../components/habits/CreateHabitPickers';
+import { FrequencyPickerModal, PickColorModal, PickDateModal, PickTimeModal } from '../../../components/habits/CreateHabitPickers';
 
 /**
  * Declarative Edit Habit View Shell (< 150 lines)
@@ -64,22 +53,25 @@ export default function EditHabitScreen() {
 
         {mountLimit >= 2 && (
           <HabitEditMeasureSection
-            isDuration={e.isDuration} targetValue={e.targetValue} unit={e.unit}
-            comparator={e.comparator} autoTrack={e.autoTrack}
+            taskType={e.taskType} targetValue={e.targetValue} unit={e.unit}
+            comparator={e.comparator} autoTrackLabel={e.autoTrackLabel}
             accentPrimary={e.accent.primary} accentSoft={e.accent.soft} accentTint={e.accent.tint}
             onSetDialMinutes={e.handleSetDialMinutes} onChangeDelta={e.handleChangeDurationDelta}
             onStepCount={e.handleStepCount} onOpenComparator={() => e.setCmpModalVisible(true)}
             onOpenAutoTrack={() => e.setAutoTrackModalVisible(true)}
+            onOpenTaskType={() => e.setTaskTypeModalVisible(true)}
           />
         )}
 
         {mountLimit >= 3 && (
           <HabitEditScheduleAndMetaSection
+            frequencyType={e.frequencyType} frequencyDays={e.frequencyDays}
             frequencyMeta={e.frequencyMeta} startRelativeLabel={e.startRelativeLabel}
             endDateEnabled={e.endDateEnabled} endDateLabel={e.endDateLabel}
             remindersEnabled={e.remindersEnabled} reminders={e.reminders} linkedChallenge={e.linkedChallenge}
             accentPrimary={e.accent.primary} accentTint={e.accent.tint}
-            onOpenFrequency={() => e.setFreqModalVisible(true)} onOpenStartDate={() => e.setPickDateTarget('start')}
+            onSelectFrequency={e.handleSelectFrequency} onToggleCustomDay={e.handleToggleCustomDay}
+            onOpenStartDate={() => e.setPickDateTarget('start')}
             onToggleEndDate={e.handleToggleEndDate} onOpenEndDate={() => e.setPickDateTarget('end')}
             onToggleReminders={e.handleToggleReminders} onCreateNewReminder={e.handleOpenNewReminder}
             onEditReminder={e.handleOpenEditReminder} onDeleteReminder={e.handleDeleteReminder}
@@ -129,8 +121,12 @@ export default function EditHabitScreen() {
         onSave={e.handleSaveReminder} onClose={() => e.setPickTimeModalVisible(false)}
       />
       <AutoTrackModal
-        visible={e.autoTrackModalVisible} selected={e.autoTrack} accentColor={e.accent.primary}
-        onSelect={e.setAutoTrack} onClose={() => e.setAutoTrackModalVisible(false)}
+        visible={e.autoTrackModalVisible} config={e.autoTrackConfig} accentColor={e.accent.primary}
+        onSaveConfig={e.setAutoTrackConfig} onClose={() => e.setAutoTrackModalVisible(false)}
+      />
+      <TaskTypeModal
+        visible={e.taskTypeModalVisible} selected={e.taskType} accentColor={e.accent.primary}
+        onSelect={e.handleSelectTaskType} onClose={() => e.setTaskTypeModalVisible(false)}
       />
     </KeyboardAvoidingView>
   );
